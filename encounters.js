@@ -19,6 +19,7 @@ function write(node,text){
 }
 const calm=n=>!n.hunting&&n.down<=0&&!n.provoked&&n.mad<=0
 const price='₩'+tipJar.toLocaleString('ko-KR')
+const apologyDuration=1.8,replyDuration=1.4
 
 export function encounters({crowd,s,msg,sound,range,aura,hero}){
   const book=createQuests(aura),player=hero.p
@@ -31,11 +32,10 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
   const marker=$('waypoint'),panel=$('episode'),tag=$('buskerTag')
   const homes=crowd.map(n=>n.p.clone())
   let mode='field',age=0,bell,now=0,reveal=30,photoUntil=0,lit=false
-  let closeup=false,approachYaw
   let hp=3,enemyHP=5,stolen=false,failure='',nextBeat=0,cameraYaw
   const arena=()=>mode==='fight'||mode==='gather'
   const field=()=>mode==='field'
-  const quiet=()=>mode==='camera'||mode==='lighting'
+  const quiet=()=>mode==='camera'||mode==='lighting'||mode==='reunion'
   const near=(p,r=2.55)=>range(p)<=r&&clearView(player,p,obstacles)
   const helper=()=>field()&&book.current?.id==='aid'&&near(aid.p,begRadius)?aid:null
   const treasure=()=>field()&&book.current&&!stolen&&near(can.position,1.49)
@@ -133,13 +133,17 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
   // Resolve the current mission before the optional jar or an ordinary greeting.
   function interaction(){
     if(mode==='camera')return 'shutter'
+    if(mode==='reunion'){
+      if(book.action==='invite'&&age>=apologyDuration+replyDuration)return 'invite'
+      return
+    }
     if(!field()||!book.current)return
     if(helper())return 'help'
     if(near(focus())){
       const action=book.action
       if(action==='ask'&&lovers.every(n=>calm(n)&&range(n.p,n.post)<.45))return action
       if(action==='challenge'&&calm(boss))return action
-      if(['light','sorry','invite'].includes(action))return action
+      if(action==='light'||action==='sorry')return action
       if(book.current.id==='gifts'&&calm(crowd[delivery().actor]))return action
     }
     if(treasure())return 'steal'
@@ -223,9 +227,15 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
       advance(action)
       gather()
     }else if(action==='sorry'){
-      advance(action)
-      hero.angle=Math.atan2(-player.x,child.root.position.z-player.z)
-      msg('“아까 눈사람 부숴서 미안해.”\n아이　“……그럼 내 눈사람은?”',5,child)
+      enter('reunion')
+      const p=child.root.position
+      hero.angle=Math.atan2(p.x-player.x,p.z-player.z)
+      // Leave room for two distinct silhouettes even if the player walked into the child.
+      if(range(p)<1.1){
+        player.x=p.x-1.1*Math.sin(hero.angle)
+        player.z=p.z-1.1*Math.cos(hero.angle)
+      }
+      msg('“아까 눈사람 부숴서 미안해.”',Infinity,hero)
     }else if(action==='invite'){
       advance(action)
       msg('“우리 다시 눈사람 놀이 할까?”\n“이번엔 내가 눈사람 할게.”',3,hero)
@@ -258,22 +268,17 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
     hero.root.visible=true
     for(const n of crowd)n.root.visible=true
   }
-  function camera(inviting=false){
+  function camera(){
     // Frame the apology from the side, keeping the child's face clear of the player.
-    const seeingChild=field()&&(inviting||book.action==='invite'&&near(child.root.position,2.8))
-    if(seeingChild){
-      if(!closeup)approachYaw=cam.rotation.y
+    if(mode==='reunion'){
       const p=child.root.position
-      const dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1
-      const offset=(cam.aspect<.8?4.85:3.3)/d
+      const dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)
+      const fit=(d+.8)/(2*cam.aspect*Math.tan(T.MathUtils.degToRad(cam.fov/2)))
+      const offset=Math.max(cam.aspect<.8?4.85:3.3,fit)/d
       cam.position.set(p.x+dx*.73+dz*offset,1.52,p.z+dz*.73-dx*offset)
       cam.lookAt(p.x+dx*.5,.94,p.z+dz*.5)
-      for(const n of crowd)n.root.visible=clearView(p,cam.position,[{x:n.p.x,z:n.p.z,r:.94}])
-      closeup=true
-    }else if(closeup){
-      cam.rotation.y=approachYaw
-      showAll()
-      closeup=false
+      for(const n of crowd)n.root.visible=calm(n)&&range(n.p)>1.5&&clearView(p,cam.position,[{x:n.p.x,z:n.p.z,r:.94}])
+      return
     }
     if(!quiet()&&!arena())return
     if(quiet()){
@@ -312,7 +317,7 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
     tag.hidden=marker.hidden=true
     $('talk').classList.toggle('ready',!!event&&!hero.act)
     $('talk').classList.toggle('jar',event==='steal')
-    write($('talkLabel'),event==='shutter'?'촬영':event==='steal'?'돈통 들기':'대화')
+    write($('talkLabel'),event==='invite'?'눈사람 놀이 제안하기':event==='shutter'?'촬영':event==='steal'?'돈통 들기':'대화')
     if(field()&&can.visible&&range(can.position)<4.8&&!hero.act&&q)point(tag,can.position,.8,false)
     panel.hidden=!q||quiet()||discover()&&mode!=='chase'
     if(panel.hidden)return
@@ -328,7 +333,7 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
       who='선물 배달　'+book.progress+' / '+deliveries.length
       const {name,place}=delivery()
       goal=(place?place+'의 ':'')+name+'에게 선물을 건네세요.'
-    }else if(book.action==='invite')goal='아이에게 다시 눈사람 놀이를 제안하세요.'
+    }
     write($('chapter'),mode==='chase'?'히든 이벤트':(book.index+1)+' / '+chapters.length)
     write($('person'),who)
     write($('eventName'),title)
@@ -344,7 +349,10 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
       bell(time,range(aid.p))
     }
     if(now>=photoUntil)$('snapshot').hidden=true
-    if(mode==='lighting'){
+    if(mode==='reunion'&&book.action==='sorry'&&age>=apologyDuration){
+      advance('sorry')
+      msg('“알았어요.. 그러면 내 눈사람은요?”',Infinity,child)
+    }else if(mode==='lighting'){
       lightTree(Math.min(1,age/1.65))
       if(age>=2.6){
         lit=true
@@ -409,7 +417,6 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
     }
   }
   function hide(){
-    closeup=false
     line.hide()
     set.removeFromParent()
     held.visible=spare.root.visible=false
@@ -417,8 +424,8 @@ export function encounters({crowd,s,msg,sound,range,aura,hero}){
     music()
   }
   return {start,tick,hud,helper,input,reset,hide,showAll,camera,
-    resume(){scene.add(set)},
-    get closeup(){return closeup},get mode(){return mode},get locked(){return quiet()||mode==='gather'},
+    resume(){scene.add(set);enter('field')},
+    get crowdPaused(){return quiet()},get mode(){return mode},get locked(){return quiet()||mode==='gather'},
     get failure(){return failure},get discovering(){return discover()},
     get opponent(){return mode==='fight'?boss:null},
     get current(){return book.current},get complete(){return !book.current},

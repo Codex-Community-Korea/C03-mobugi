@@ -416,8 +416,8 @@ function update(dt,frame=dt){
    }
  }else if(!wasGrounded&&grounded&&floor.kind==='car'&&lastSupport!=='car')score('roof')
  if(grounded)lastSupport=floor.kind
- // Hidden residents cannot interrupt a photograph or the lighting scene.
- if(events.mode!=='camera'&&events.mode!=='lighting')updateCrowd(dt)
+ // Suspend even a punch already in progress during a protected scene.
+ if(!events.crowdPaused)updateCrowd(dt)
  cam.rotation.z=shake*Math.sin(time*75)*.25
  $('flash').style.opacity=recoil*3
  aura.tick(frame,hero.act?.type)
@@ -428,8 +428,8 @@ function update(dt,frame=dt){
  const speedNow=launched?0:Math.hypot(player.x-oldX,player.z-oldZ)/Math.max(dt,.001)
  const duck=hero.step({dt,speed:Math.min(speedNow,speed),jump:grounded?0:y,duck:crouch,attack:swing/punchDuration,aura:aura.score,recoil:recoil/.36})
  if(events.mode!=='camera')follow.update(player,dt,y,duck,false,hero.act,false,hero.fall?.flat)
- events.camera(final&&!presented)
- if(store.bag.companion&&!events.closeup&&['field','chase'].includes(events.mode)&&(!final||presented)){
+ events.camera()
+ if(store.bag.companion&&['field','chase'].includes(events.mode)&&(!final||presented)){
    if(!friend.root.visible){
      friend.p.copy(player)
      move(friend.p,-1.1,1.2)

@@ -510,6 +510,19 @@ header b { font-weight:inherit }
 #hud.finale > :not(#toast),
 #prologue.encore :is(#exploreKeys,#pauseKey) { display:none }
 #hud[data-mode="camera"] #toast { top:15% }
+#hud[data-mode="reunion"] :is(#mouseGuide,#dot,header > :not(#pauseButton),#touch > :not(#talk.ready)) { display:none }
+#hud[data-mode="reunion"] #pauseButton { margin-left:auto }
+#hud[data-mode="reunion"] #touch {
+  display:flex; position:absolute; inset:auto 0 var(--bottom); justify-content:center;
+}
+#hud[data-mode="reunion"] #talk.ready {
+  display:flex; gap:10px; align-items:center; width:auto; height:auto; padding:13px 22px;
+  border-radius:28px; color:var(--ink); background:var(--gold); font:400 19px/1.2 var(--display);
+}
+@media (pointer:fine) {
+  #hud[data-mode="reunion"] #talk.ready::before { content:"F"; background:var(--cream); padding:3px 8px; border-radius:5px }
+  #hud[data-mode="reunion"] #talk .icon { display:none }
+}
 #buskerTag { pointer-events:none }
 #hud:is([data-mode="gather"],[data-mode="fight"],[data-mode="chase"]) :is(#talk,#beg,#mouseGuide) { visibility:hidden }
 #postcard dl,#postcard button,#savePhoto { font-family:var(--display) }
