@@ -8,6 +8,8 @@ export async function checkPrint(page,out,download){
     return [node.naturalWidth,node.naturalHeight]
   })
   assert.deepEqual(dims,[1080,1920])
+  assert.match(await img.getAttribute('alt'),
+    /인성 (상위|하위) [\d.]+%\. 클리어 시간 .+?초\. 눈사람 부수기까지 \d+\.\d{2}초\./)
   assert(await page.locator('#eveSave').getAttribute('href'))
   await page.screenshot({path:out+'-screen.jpg',quality:91})
   if(download){

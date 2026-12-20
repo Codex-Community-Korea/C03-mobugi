@@ -108,24 +108,6 @@ function photo(c,img,x,y,w,h){
   c.lineWidth=2
   c.strokeRect(x,y,w,h)
 }
-function stamp(c,rank){
-  c.save()
-  c.translate(846,762)
-  c.rotate(-.18)
-  for(const r of [113,104]){
-    c.beginPath()
-    c.arc(0,0,r,0,2*Math.PI)
-    if(r===113){c.fillStyle='#fff0cc';c.fill()}
-    c.lineWidth=r===113?7:2
-    c.strokeStyle=red
-    c.stroke()
-  }
-  text(c,'양심',0,-31,38,red)
-  star(c,-56,-34,11,red)
-  star(c,56,-34,11,red)
-  text(c,rank,0,27,47,red,184)
-  c.restore()
-}
 function report(c,data,img){
   wrap(c,'#145341')
   paper(c,82,132,916,1656)
@@ -137,24 +119,24 @@ function report(c,data,img){
   holly(c,178,303,.69)
   holly(c,902,303,.69)
   photo(c,img,137,382,806,403)
-  if(data.rank)stamp(c,data.rank)
-  const subject=data.name==='아저씨'?'아저씨가':data.name+' 님이'
-  text(c,data.time?subject+' 눈사람을 부수기까지':data.name+'의 서울광장 기록',444,858,42,ink,596)
-  if(data.time){
-    text(c,data.time,540,980,142,red,752)
-  }else text(c,'오프닝 건너뜀',540,966,68,red)
-  rule(c,1063,true)
-  const rows=[['클리어 시간',data.duration],...data.rows]
-  for(const [i,[label,value]] of rows.entries()){
-    const y=1110+64*i,color=i===0?red:ink
-    text(c,label,174,y,45,color,340,'left')
-    for(let x=498;x<(i===0?554:663);x+=17){
+  const subject=data.name==='아저씨'?data.name:data.name+' 님'
+  text(c,subject+'의 검사 결과',540,846,47,ink,680)
+  star(c,168,846,18,gold)
+  star(c,912,846,18,gold)
+  text(c,data.headline,540,955,128,red,784)
+  rule(c,1036,true)
+  for(const [i,[label,value]] of data.rows.entries()){
+    const y=1084+60*i,color=i===0?red:ink
+    text(c,label,174,y,44,color,370,'left')
+    const start=174+Math.min(370,c.measureText(label).width)+24
+    text(c,value,906,y,48,color,320,'right')
+    const end=906-Math.min(320,c.measureText(value).width)-24
+    for(let x=start;x<end;x+=17){
       c.fillStyle='#b89a72'
       c.fillRect(x,y+6,4,4)
     }
-    text(c,value,906,y,49,color,i===0?344:237,'right')
   }
-  rule(c,1410,true)
+  rule(c,1430,true)
   star(c,181,1505,25,gold)
   star(c,899,1505,25,gold)
   text(c,data.title,540,1509,77,red,631)

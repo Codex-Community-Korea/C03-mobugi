@@ -17,9 +17,8 @@ function reportCard(){
   }
   async function show(data,cover){
     $('clearTime').textContent=data.duration
-    image.alt=['크리스마스 인성 검사',data.name,data.title,data.line,
-      '클리어 시간 '+data.duration,data.time&&'눈사람을 부수기까지 '+data.time,
-      data.rank&&'양심 '+data.rank,...data.rows.map(r=>r.join(' '))].filter(Boolean).join('. ')
+    image.alt=['크리스마스 인성 검사',data.name,data.headline,
+      ...data.rows.map(r=>r.join(' ')),data.title,data.line].join('. ')
     try{
       const result=await printStory(data,cover)
       if(closed)return
@@ -101,7 +100,10 @@ export function christmasAlbum({stats,bag,pause,resume}){
     },
     finish(photo,elapsed){
       const data=record(stats,clock.seconds,name,bag.companion,true)
-      card.show({...data,duration:formatDuration(elapsed)},cover||photo)
+      const duration=formatDuration(elapsed)
+      const headline=data.rank?'인성 '+data.rank:'인성 순위 없음'
+      const rows=[['클리어 시간',duration],['눈사람 부수기까지',data.time??'오프닝 생략'],...data.rows]
+      card.show({...data,duration,headline,rows},cover||photo)
       cover=null
     },
     close:card.close
