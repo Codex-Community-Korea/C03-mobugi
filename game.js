@@ -1,4 +1,5 @@
 import {festivalGuests,wave} from './holiday.js'
+import {christmasAlbum} from './viral/album.js'
 import {opening} from './opening.js'
 import {smalltalk} from './smalltalk.js'
 import {shop} from './shop.js'
@@ -22,7 +23,7 @@ const $=id=>document.getElementById(id),canvas=renderer.domElement
 const classic=new URLSearchParams(location.search).has('classic')
 const hero=makeHero(!classic),follow=followCamera(cam,obstacles)
 const player=hero.p,dir=new T.Vector3(),keys=new Set(),stick={x:0,z:0}
-const s={cash:classic?1000:0,hits:0,punches:0,received:0,begged:0}
+const s={cash:classic?1000:0,hits:0,punches:0,received:0,begged:0,stolen:0}
 const homes=[[1.14,16],[3,8],[-4,7],[4,2],[-6,-2],[-7,9.7],[5,-11],[-10,10],[11,12],[12,-6],[-12,0],[-3,-12],[2,-16],[15,4],[9,2],[-11,-5],[0,-18]]
 const styles={2:'glacier',4:'mustard',5:'camel',10:'cranberry',11:'midnight',13:'espresso',14:'officer'}
 const crowd=['산타 알바생','회사원','관장','가수','회사원','거리의 이웃','회사원','거리의 이웃','관장','회사원','가수','회사원','취객','회사원','경찰','경찰','산타 대장'].map((type,i)=>
@@ -49,8 +50,13 @@ function score(type){
 }
 const range=(a,b=player)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=T.MathUtils.clamp
-const events=encounters({crowd,s,msg,sound,range,aura,hero})
 const store=shop(s,mannequin,friend,aura)
+const album=christmasAlbum({
+  stats:s,bag:store.bag,
+  pause(){active=false;releaseInput();chat.quiet();$('hud').hidden=true;friend.root.visible=false},
+  resume(){active=true;$('hud').hidden=false}
+})
+const events=encounters({crowd,s,msg,sound,range,aura,hero,onApology:album.apology})
 const show=performances({hero,crowd,range,s,sound,msg,score,aura,canSee:n=>clearView(n.p,player,obstacles)})
 function beg(helper=events.helper()){
  if(!grounded||swing||keys.has('KeyC')||hero.act)return
@@ -416,8 +422,8 @@ function update(dt,frame=dt){
    }
  }else if(!wasGrounded&&grounded&&floor.kind==='car'&&lastSupport!=='car')score('roof')
  if(grounded)lastSupport=floor.kind
- // Suspend even a punch already in progress during a protected scene.
- if(!events.crowdPaused)updateCrowd(dt)
+ // Hidden residents cannot interrupt a photograph or the lighting scene.
+ if(events.mode!=='camera'&&events.mode!=='lighting')updateCrowd(dt)
  cam.rotation.z=shake*Math.sin(time*75)*.25
  $('flash').style.opacity=recoil*3
  aura.tick(frame,hero.act?.type)
@@ -428,8 +434,8 @@ function update(dt,frame=dt){
  const speedNow=launched?0:Math.hypot(player.x-oldX,player.z-oldZ)/Math.max(dt,.001)
  const duck=hero.step({dt,speed:Math.min(speedNow,speed),jump:grounded?0:y,duck:crouch,attack:swing/punchDuration,aura:aura.score,recoil:recoil/.36})
  if(events.mode!=='camera')follow.update(player,dt,y,duck,false,hero.act,false,hero.fall?.flat)
- events.camera()
- if(store.bag.companion&&['field','chase'].includes(events.mode)&&(!final||presented)){
+ events.camera(final&&!presented)
+ if(store.bag.companion&&!events.closeup&&['field','chase'].includes(events.mode)&&(!final||presented)){
    if(!friend.root.visible){
      friend.p.copy(player)
      move(friend.p,-1.1,1.2)
@@ -467,6 +473,7 @@ function update(dt,frame=dt){
    $('progress').style.width=(100*act.elapsed/act.duration)+'%'
    $('playing').textContent=show.attacker?act.title:act.title+'　·　이동 시 취소'
  }
+ album.play(hero,events)
 }
 function releaseInput(){
  keys.clear();stick.x=stick.z=0;drag=null
@@ -565,6 +572,7 @@ function beginEnding(){
    cam.rotation.y=yaw
    follow.update(player,0,0,0,true)
    $('photo').src=$('savePhoto').href=photo
+   album.finish($('photo'))
    $('given').textContent=s.hits.toLocaleString('ko-KR')+'회'
    $('taken').textContent=s.received.toLocaleString('ko-KR')+'회'
    $('earnings').textContent=s.begged.toLocaleString('ko-KR')+'원'
@@ -596,7 +604,7 @@ function finishIntro(){
 }
 if(classic)$('menu').hidden=false
 else{
- intro=opening({...sceneInputs,blow:()=>s.received++,finish:finishIntro})
+ intro=opening({...sceneInputs,album,blow:()=>s.received++,finish:finishIntro})
  $('prologue').append(pad)
  active=true
 }
@@ -653,7 +661,7 @@ onkeydown=e=>{
    if(e.code==='Escape'&&!$('menu').hidden)$('start').click()
    return
  }
- if(e.code==='Space')e.preventDefault()
+ if(['Space','KeyF','KeyE'].includes(e.code))e.preventDefault()
  if(intro)enableSound()
  keys.add(e.code);action(e.code)
 }
@@ -670,6 +678,8 @@ document.addEventListener('dblclick',e=>e.preventDefault())
 // already handle input on pointerdown, so they need no synthetic click.
 let lastTap
 function gameTap(e){
+ // A conversation can open a form under the finger before this tap ends.
+ if(!active&&e.cancelable){e.preventDefault();lastTap=null;return}
  if(e.touches.length||e.changedTouches.length!==1){lastTap=null;return}
  const {clientX:x,clientY:y}=e.changedTouches[0]
  if(lastTap&&e.timeStamp-lastTap.time<320&&Math.hypot(x-lastTap.x,y-lastTap.y)<32&&e.cancelable)e.preventDefault()
@@ -701,7 +711,8 @@ canvas.onpointerup=e=>{
 canvas.onlostpointercapture=()=>drag=null
 for(let b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{e.preventDefault();action(b.dataset.key)}
- b.onclick=e=>{if(e.detail===0)action(b.dataset.key)}
+ // A touch can also emit a zero-detail click. Only replay keyboard/AT clicks.
+ b.onclick=e=>{if(e.detail===0&&!e.pointerType)action(b.dataset.key)}
 }
 pad.onpointerdown=e=>{if(intro)enableSound();pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{

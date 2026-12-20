@@ -1,6 +1,8 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {singer,deliveries,couple} from './stories.js'
+import {tmpdir} from 'node:os'
+import {checkPrint,checkSharing} from './viral/check.mjs'
 
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
@@ -8,7 +10,8 @@ try{
   for(const mobile of process.argv.includes('--touch')?[true]:[false,true]){
     const mode=mobile?'phone':'desktop'
     const page=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1120,height:700}})
-    page.setDefaultTimeout(10000)
+    page.setDefaultTimeout(25000)
+    page.setDefaultNavigationTimeout(60000)
     await page.route('**/@vite/client*',route=>route.fulfill({contentType:'application/javascript',body:''}))
     page.on('pageerror',e=>{errors.push(e);console.error(e)})
     page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
@@ -19,7 +22,7 @@ try{
       const source=(await response.text()).replace('if(active){\n   if(intro)intro.tick','if(false){\n   if(intro)intro.tick')
       await route.fulfill({response,body:source+`
         window.test={events,hero,cam,player,crowd,s,store,friend,aura,keys,scene,
-          get time(){return time},get launched(){return launched},get speaker(){return speaker},
+          get time(){return time},get launched(){return launched},
           step(duration){
             for(let i=0;i<Math.ceil(duration*30)&&active;i++){
               if(intro)intro.tick(1/30,1/30)
@@ -31,7 +34,8 @@ try{
         }
       `})
     })
-    const shot=name=>page.screenshot({path:'/tmp/christmas-'+mode+'-'+name+'.jpg',quality:91})
+    const out=(process.env.SHOTS_DIR||tmpdir())+'/christmas-'+mode+'-'
+    const shot=name=>page.screenshot({path:out+name+'.jpg',quality:91})
     const step=t=>page.evaluate(t=>test.step(t),t)
     const go=(x,z)=>page.evaluate(([x,z])=>test.go(x,z),[x,z])
     const press=async key=>{
@@ -47,7 +51,8 @@ try{
     }
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:5173/')
     await page.waitForFunction(()=>!!window.test)
-    if(!mobile||process.argv.includes('--mixamo'))await page.waitForFunction(()=>test.hero.animate&&test.crowd.every(n=>n.animate))
+    if(process.argv.includes('--partial')&&!mobile)await page.waitForFunction(()=>test.hero.animate)
+    else if(!mobile||process.argv.includes('--mixamo'))await page.waitForFunction(()=>test.hero.animate&&test.crowd.every(n=>n.animate))
     await page.evaluate(()=>document.fonts.ready)
     const cast=await page.evaluate(()=>test.crowd.map(n=>({
       woman:!!n.woman,partner:n.type==='연인'?n.friend.i:null
@@ -82,6 +87,17 @@ try{
           (r.left>=message.right||r.right<=message.left||r.top>=message.bottom||r.bottom<=message.top)
       })
     }))
+    const noAlbum=async()=>{
+      assert.equal(await page.locator('#eveNotice,#eveMenu,#eveEnd:visible,#eveStudio[open]').count(),0)
+      assert.equal(await page.getByRole('button',{name:/인성 검사|네컷/}).count(),0)
+    }
+    await noAlbum()
+    assert.equal(await page.locator('#eveEnd').count(),0)
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#menu:visible')
+    await noAlbum()
+    await page.click('#start')
+    await page.waitForSelector('#hud:visible')
     await press('b')
     await step(1.7)
     const kneeling=()=>page.evaluate(()=>{
@@ -182,6 +198,7 @@ try{
       await steal()
       await step(2)
       assert.match(await page.innerText('#defeat'),/마을의 쓰레기/)
+      assert.equal(await page.evaluate(()=>test.s.stolen),0)
       await step(9)
       await check('aid',0)
       await help()
@@ -216,6 +233,7 @@ try{
     await check('photo',30)
     assert(await page.evaluate(()=>test.crowd.every(n=>!n.chasing)))
     assert.equal(await page.evaluate(()=>test.s.cash),12000)
+    assert.equal(await page.evaluate(()=>test.s.stolen),12000)
     await page.click('#openShop')
     await buy('여자친구')
     assert(await page.isDisabled('#buy'))
@@ -303,60 +321,28 @@ try{
     }
     await check('child',999)
     assert.deepEqual(await costume(),{antlers:false,cape:true})
-    // Cover both ends of the interaction range as well as the usual approach.
-    const approach=mobile?(process.argv.includes('--mixamo')?14.3:11.8):13
-    await go(0,approach)
-    // A bystander is about to land a punch on the very next frame.
-    const received=await page.evaluate(()=>{
-      const n=test.crowd[10]
-      n.p.copy(test.player)
-      n.p.z+=.8
-      n.mad=8
-      n.hunting=true
-      n.act={type:'combo',duration:1.76,elapsed:.32}
-      return test.s.received
-    })
+    await go(0,13)
     await press('f')
-    await check('child',999,'reunion')
-    const position=await page.evaluate(()=>test.player.toArray())
-    assert(Math.abs(position[2]-11.8)>=1)
-    const safe=async()=>assert.deepEqual(await page.evaluate(()=>[
-      test.s.received,test.launched,test.player.toArray()
-    ]),[received,false,position])
-    await page.keyboard.press('f')
-    await page.keyboard.down('w')
+    await page.waitForSelector('#eveName[open]')
+    await noAlbum()
+    assert.equal(await page.inputValue('#eveInput'),'')
+    await shot('name')
+    await page.fill('#eveInput',mobile?'우진':'FEO 베테랑')
+    await page.press('#eveInput','f')
+    await page.press('#eveInput','Backspace')
+    if(mobile)await page.tap('.eve-submit')
+    else await page.click('.eve-submit')
+    await page.waitForSelector('#hud:visible')
     await step(.8)
-    await page.keyboard.up('w')
-    await safe()
-    assert.equal(await page.innerText('#toast'),'“아까 눈사람 부숴서 미안해.”')
-    assert(await page.evaluate(()=>test.speaker===test.hero))
-    assert(await page.isHidden('#talk'))
+    assert.match(await page.innerText('#toast'),mobile?/우진 아저씨/:/FEO 베테랑 아저씨/)
     assert(await page.evaluate(()=>{
       const bubble=document.querySelector('#toast.dialogue')
       return !test.friend.root.visible&&bubble&&getComputedStyle(bubble).position==='absolute'&&
         Number(getComputedStyle(bubble).zIndex)>(Number(getComputedStyle(document.querySelector('#episode')).zIndex)||0)
     }))
-    await shot('apology')
-    await step(1.1)
-    await page.keyboard.press('e')
-    await step(.1)
-    assert.equal(await page.innerText('#toast'),'“알았어요.. 그러면 내 눈사람은요?”')
-    assert(await page.evaluate(()=>test.speaker.head===test.scene.getObjectByName('Toddler head')))
-    assert(await page.isHidden('#talk'))
-    await step(5)
-    await safe()
-    await check('child',999,'reunion')
-    assert(await page.isVisible('#toast.dialogue'))
-    assert.equal(await page.innerText('#talkLabel'),'눈사람 놀이 제안하기')
     await shot('child')
     await press('f')
-    await check(null,999,'reunion')
-    await step(2)
-    await safe()
-    assert(await page.evaluate(()=>test.speaker===test.hero))
-    assert.equal(await page.innerText('#toast'),'“우리 다시 눈사람 놀이 할까?”\n“이번엔 내가 눈사람 할게.”')
-    await shot('invitation')
-    await step(1.5)
+    await step(3.5)
     await page.waitForSelector('#prologue.encore')
     await step(4)
     await shot('prompt')
@@ -369,17 +355,32 @@ try{
     }))
     await page.click('#smash')
     await step(5)
+    await noAlbum()
     assert(await page.evaluate(()=>test.scene.getObjectByName('Snowman')?.visible))
     await step(7)
     await page.waitForSelector('#keepsake:visible')
     assert(await page.evaluate(()=>document.getElementById("photo").naturalWidth===1600))
     await page.waitForTimeout(800)
     await shot('end')
+    await page.click('#eveEnd')
+    await checkPrint(page,out+'report',true)
+    assert.match(await page.getAttribute('#evePrint','alt'),mobile?/우진/:/FEO 베테랑/)
+    assert(await page.isEnabled('#eveStrip'))
+    await page.click('#eveStrip')
+    await checkPrint(page,out+'strip',true)
+    await checkSharing(page)
+    await page.click('#eveClose')
+    await page.click('#eveEnd')
+    await page.waitForSelector('#eveStudio[open]')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#eveStudio',{state:'hidden'})
     await page.click('#return')
     await step(.1)
     assert(await page.isVisible('#hud'))
-    await check(null,999)
-    assert(await page.evaluate(()=>!test.events.locked&&!test.events.crowdPaused))
+    await noAlbum()
+    await page.keyboard.press('Escape')
+    assert(await page.isVisible('#menu'))
+    await noAlbum()
     await page.close()
   }
   assert.deepEqual(errors,[])

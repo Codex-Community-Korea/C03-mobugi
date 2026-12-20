@@ -29,7 +29,7 @@ const turnTime=.25,holdTime=2,chargeTime=1.22,reach=1.8
 const angleDiff=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const rotation=new T.Quaternion(),target=new T.Quaternion()
 
-export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow,encore,defeat}){
+export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow,encore,defeat,album}){
   const set=group()
   set.position.z=center
   const snow=encore||defeat?null:snowman(set),child=toddler(set),eye=new T.Vector3()
@@ -101,6 +101,7 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
   }else begin('explore')
   function smash(){
     if(phase!=='explore'||distanceToSnow()>reach)return
+    album?.smash(center)
     building?.hide()
     $('smash').blur()
     fromYaw=cam.rotation.y;fromPitch=cam.rotation.x
@@ -128,6 +129,7 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
     if(headOff){
       facePlayer(dt,t-.49)
       snow.tumble(dt)
+      if(t>=.71)album?.broken(center)
       cam.rotation.z=.095*(1-smoothstep(t,.49,.82))
     }
     if(t>=.91)begin('kick')
@@ -168,6 +170,7 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
     }
     const near=distanceToSnow()<=reach
     $('smash').hidden=!near
+    album?.watch(near)
     const hint=!near?'눈사람 가까이 다가가세요':building.done?'WASD 이동':'단추를 위로 드래그　 ·　 WASD 이동'
     if($('walking').textContent!==hint)$('walking').textContent=hint
     cam.position.copy(eye);cam.position.y+=.018*Math.sin(step)+.006*Math.sin(clock*2)
@@ -386,5 +389,6 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
       beaten(dt)
     }else if(phase==='fall'||phase==='stomp')ground(dt)
   }
-  return {tick,look,smash,quiet:chat.quiet,push:building?.push,canGrab:building?.canGrab,get exploring(){return phase==='explore'}}
+  function quiet(){album?.watch(false);chat.quiet()}
+  return {tick,look,smash,quiet,push:building?.push,canGrab:building?.canGrab,get exploring(){return phase==='explore'}}
 }
