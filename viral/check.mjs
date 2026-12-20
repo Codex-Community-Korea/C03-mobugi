@@ -9,18 +9,18 @@ export async function checkPrint(page,out,download){
   })
   assert.deepEqual(dims,[1080,1920])
   assert(await page.locator('#eveSave').getAttribute('href'))
-  await page.screenshot({path:out+'-studio.jpg',quality:91})
+  await page.screenshot({path:out+'-screen.jpg',quality:91})
   if(download){
     const received=page.waitForEvent('download')
     await page.click('#eveSave')
     const saved=await received
-    assert.match(saved.suggestedFilename(),/Homeless-Christmas-(strip|report)\.jpg/)
+    assert.equal(saved.suggestedFilename(),'Homeless-Christmas-report.jpg')
     await saved.saveAs(out+'.jpg')
     assert.equal(await saved.failure(),null)
   }
 }
 
-export async function checkSharing(page){
+export async function mockSharing(page){
   // Test the exact outbound payload without handing it to an external application.
   await page.evaluate(()=>{
     Object.defineProperties(navigator,{
@@ -29,10 +29,12 @@ export async function checkSharing(page){
       clipboard:{value:{writeText:async text=>{window.copiedLink=text}}}
     })
   })
-  await page.click('#eveColors button:nth-child(2)')
+}
+
+export async function checkSharing(page){
   await page.waitForSelector('#eveShare:visible')
   await page.click('#eveShare')
-  assert.equal(await page.evaluate(()=>window.sentFile),'Homeless-Christmas-strip.jpg')
+  assert.equal(await page.evaluate(()=>window.sentFile),'Homeless-Christmas-report.jpg')
   await page.click('#eveLink')
   assert(await page.evaluate(()=>window.copiedLink===location.origin+location.pathname))
 }

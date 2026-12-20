@@ -29,7 +29,7 @@ const turnTime=.25,holdTime=2,chargeTime=1.22,reach=1.8
 const angleDiff=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const rotation=new T.Quaternion(),target=new T.Quaternion()
 
-export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow,encore,defeat,album}){
+export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow,encore,defeat,album,onTransform}){
   const set=group()
   set.position.z=center
   const snow=encore||defeat?null:snowman(set),child=toddler(set),eye=new T.Vector3()
@@ -101,13 +101,14 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
   }else begin('explore')
   function smash(){
     if(phase!=='explore'||distanceToSnow()>reach)return
-    album?.smash(center)
+    album?.smash()
     building?.hide()
     $('smash').blur()
     fromYaw=cam.rotation.y;fromPitch=cam.rotation.x
     yaw=Math.atan2(eye.x,eye.z-center)
     range=distanceToSnow()
     if(encore){
+      onTransform()
       chat.stop()
       turnAround()
       begin('turn')

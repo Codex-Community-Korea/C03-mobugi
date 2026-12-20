@@ -1,5 +1,5 @@
-// Only count time in which the player can actually press the prologue button.
-export function hesitation(now=()=>performance.now()){
+// Accumulate visible, active intervals without relying on the game's capped frame time.
+export function stopwatch(now=()=>performance.now()){
   let start=null,ms=0,result=null
   function watch(available){
     if(result!==null)return
@@ -15,6 +15,13 @@ export function hesitation(now=()=>performance.now()){
     return result
   }
   return {watch,finish,get seconds(){return result}}
+}
+
+export function formatDuration(seconds){
+  const whole=Math.floor(seconds)
+  const hours=Math.floor(whole/3600)
+  const minutes=Math.floor(whole/60)%60
+  return (hours?hours+'시간 ':'')+minutes+'분 '+String(whole%60).padStart(2,'0')+'초'
 }
 
 export function signature(input){

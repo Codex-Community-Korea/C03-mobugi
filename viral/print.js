@@ -144,14 +144,15 @@ function report(c,data,img){
     text(c,data.time,540,980,142,red,752)
   }else text(c,'오프닝 건너뜀',540,966,68,red)
   rule(c,1063,true)
-  for(const [i,[label,value]] of data.rows.entries()){
-    const y=1124+74*i
-    text(c,label,174,y,46,ink,355,'left')
-    for(let x=494;x<663;x+=17){
+  const rows=[['클리어 시간',data.duration],...data.rows]
+  for(const [i,[label,value]] of rows.entries()){
+    const y=1110+64*i,color=i===0?red:ink
+    text(c,label,174,y,45,color,340,'left')
+    for(let x=498;x<(i===0?554:663);x+=17){
       c.fillStyle='#b89a72'
       c.fillRect(x,y+6,4,4)
     }
-    text(c,value,906,y,51,ink,237,'right')
+    text(c,value,906,y,49,color,i===0?344:237,'right')
   }
   rule(c,1410,true)
   star(c,181,1505,25,gold)
@@ -161,42 +162,16 @@ function report(c,data,img){
   rule(c,1664)
   text(c,'Homeless Christmas',540,1712,'italic bold 41',ink,690,'center',serif)
 }
-function four(c,data,frames,color){
-  wrap(c,color)
-  paper(c,158,114,764,1692)
-  text(c,'Merry Christmas',540,191,'italic bold 69',red,518,'center',serif)
-  holly(c,209,201,.7)
-  holly(c,871,201,.7)
-  for(const [i,img] of frames.entries()){
-    const y=261+342*i
-    // Leave more height for the full group and the star at the top of the tree.
-    photo(c,img,197,y,686,i===3?385:325)
-    c.fillStyle='#102326aa'
-    c.fillRect(197,y,59,46)
-    text(c,'0'+(i+1),226,y+24,'bold 25',cream,50,'center','monospace')
-  }
-  text(c,data.name+'의 크리스마스',197,1739,43,ink,420,'left')
-  text(c,'SEOUL   •   26.12.25',883,1738,'bold 25',red,244,'right',serif)
-  for(const x of [80,1000]){
-    for(let y=206;y<1730;y+=184){
-      star(c,x,y,23,cream)
-      star(c,x-23,y+45,10,gold)
-      star(c,x+12,y+98,13,gold)
-    }
-  }
-}
-
-export async function printStory({data,frames,cover,kind,color}){
+export async function printStory(data,cover){
   await document.fonts.load('40px Jua').catch(()=>{})
-  for(const img of new Set([...frames,cover]))if(img?.decode)await img.decode()
+  if(cover?.decode)await cover.decode()
   const out=document.createElement('canvas')
   out.width=1080
   out.height=1920
   const c=out.getContext('2d',{alpha:false})
-  if(kind==='strip')four(c,data,frames,color)
-  else report(c,data,cover)
+  report(c,data,cover)
   const blob=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',.95))
   out.width=out.height=0
   if(!blob)throw Error('이미지를 만들 수 없어요.')
-  return new File([blob],'Homeless-Christmas-'+kind+'.jpg',{type:blob.type})
+  return new File([blob],'Homeless-Christmas-report.jpg',{type:blob.type})
 }

@@ -30,7 +30,7 @@ try{
         window.cast=crowd
       `})
     })
-    await page.goto('http://127.0.0.1:5173/?classic')
+    await page.goto(new URL('?classic',process.env.GAME_URL||'http://127.0.0.1:5173/').href)
     await page.waitForFunction(mobile=>window.rehearse&&(mobile||window.cast.every(n=>n.animate)),mobile)
     await page.click('#start')
     await page.evaluate(()=>rehearse())
@@ -59,7 +59,9 @@ try{
     assert.deepEqual(await page.evaluate(()=>[...portraitAuras]),[maxAura],
       '눈사람으로 변하는 동안 주인공이 보이는 모든 프레임에서 무지개 아우라를 유지한다')
     assert.deepEqual(result.photo,[1600,1000])
-    assert.deepEqual(await page.locator('#postcard dd').allInnerTexts(),['13회','19회','13,500원'])
+    await page.waitForSelector('#evePrint:visible')
+    assert.match(await page.getAttribute('#evePrint','alt'),/남을 때린 횟수 13회.*남에게 맞은 횟수 19회.*구걸로 번 돈 13,500원/)
+    assert.match(await page.innerText('#clearTime'),/^0분 \d{2}초$/)
     const download=page.waitForEvent('download')
     await page.click('#savePhoto')
     await (await download).saveAs('/tmp/portrait-'+mode+'-photo.jpg')

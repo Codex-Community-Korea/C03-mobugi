@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hesitation,rank,record,signature} from './record.js'
+import {formatDuration,rank,record,signature,stopwatch} from './record.js'
 
 const stats={hits:5,punches:190,received:8,begged:2350,stolen:0}
 const evaluate=(hits,seconds=7)=>record({...stats,hits,stolen:12000},seconds,'우진',true,true)
 
 test('눈사람 버튼이 활성화된 시간만 합산하고 최초 입력 후에는 고정한다',()=>{
   let now=1000
-  const clock=hesitation(()=>now)
+  const clock=stopwatch(()=>now)
   assert.equal(clock.seconds,null)
   clock.watch(true)
   now+=140
@@ -54,4 +54,24 @@ test('입력한 이름과 실제 누적 통계를 보존한다',()=>{
   assert.equal(signature('    '),'아저씨')
   assert.equal(signature(' 우진   산타  '),'우진 산타')
   assert.equal(signature('가'.repeat(20)),'가'.repeat(12))
+})
+
+test('클리어 시간은 활성 구간만 합산하고 마지막 선택 후에는 늘어나지 않는다',()=>{
+  let ms=0
+  const timer=stopwatch(()=>ms)
+  ms+=5000
+  timer.watch(true)
+  ms+=59300
+  timer.watch(false)
+  ms+=120000
+  timer.watch(true)
+  ms+=1800
+  assert.equal(formatDuration(timer.finish()),'1분 01초')
+  ms+=14000
+  timer.watch(true)
+  assert.equal(timer.finish(),61.1)
+  assert.equal(formatDuration(0),'0분 00초')
+  assert.equal(formatDuration(59.9),'0분 59초')
+  assert.equal(formatDuration(3600),'1시간 0분 00초')
+  assert.equal(formatDuration(7385),'2시간 3분 05초')
 })

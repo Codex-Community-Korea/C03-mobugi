@@ -132,24 +132,31 @@
     <div id="pauseKey"><kbd>Esc</kbd> 일시정지</div>
     <div id="impact"></div>
   </section>
-<section id="keepsake" hidden tabindex="-1" aria-labelledby="greeting">
-  <div id="postcard">
-    <figure>
-      <img id="photo" alt="크리스마스트리 앞에서 눈사람이 된 나와 아이, 광장 주민들이 함께 찍은 사진">
-      <figcaption><i>Homeless Christmas</i><span>SEOUL　·　12.25</span></figcaption>
-    </figure>
-    <div class="greeting">
-      <h1 id="greeting">Merry <br>Christmas!</h1>
-      <dl>
-        <div><dt>남을 때린 횟수</dt><dd id="given"></dd></div>
-        <div><dt>남에게 맞은 횟수</dt><dd id="taken"></dd></div>
-        <div><dt>구걸로 번 돈</dt><dd id="earnings"></dd></div>
-      </dl>
-      <a id="savePhoto" download="Homeless-Christmas.jpg">단체사진 저장</a>
-      <div class="after"><button id="return">계속 놀기</button><button id="restart">처음부터 다시</button></div>
+  <section id="keepsake" hidden tabindex="-1" aria-label="크리스마스 인성 검사">
+    <div id="postcard">
+      <div class="eve-preview">
+        <img id="evePrint" hidden alt="">
+        <div id="eveLoading" role="status">인성 검사 결과를 준비하고 있어요…</div>
+      </div>
+      <div class="eve-tools">
+        <figure>
+          <img id="photo" alt="크리스마스트리 앞에서 눈사람이 된 나와 아이, 광장 주민들이 함께 찍은 사진">
+          <figcaption><i>Homeless Christmas</i><span>SEOUL　·　12.25</span></figcaption>
+        </figure>
+        <div class="eve-time"><span>클리어 시간</span><strong id="clearTime"></strong></div>
+        <div class="eve-actions">
+          <a id="eveSave" aria-disabled="true">인성 검사 저장</a>
+          <button id="eveShare" hidden>공유하기</button>
+        </div>
+        <div class="eve-links">
+          <a id="savePhoto" download="Homeless-Christmas.jpg">단체사진 저장</a>
+          <button id="eveLink">게임 링크 복사</button>
+        </div>
+        <div id="eveStatus" role="status"></div>
+        <div class="after"><button id="return">계속 놀기</button><button id="restart">처음부터 다시</button></div>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
   <aside id="defeat" hidden></aside>
   <section id="blackout"></section>
 

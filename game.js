@@ -1,5 +1,6 @@
 import {festivalGuests,wave} from './holiday.js'
 import {christmasAlbum} from './viral/album.js'
+import {stopwatch} from './viral/record.js'
 import {opening} from './opening.js'
 import {smalltalk} from './smalltalk.js'
 import {shop} from './shop.js'
@@ -51,10 +52,19 @@ function score(type){
 const range=(a,b=player)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=T.MathUtils.clamp
 const store=shop(s,mannequin,friend,aura)
+const playTime=stopwatch()
+function syncPlayTime(){
+ playTime.watch(active&&!document.hidden)
+}
+function setActive(value){
+ active=value
+ syncPlayTime()
+}
+document.addEventListener('visibilitychange',syncPlayTime)
 const album=christmasAlbum({
   stats:s,bag:store.bag,
-  pause(){active=false;releaseInput();chat.quiet();$('hud').hidden=true;friend.root.visible=false},
-  resume(){active=true;$('hud').hidden=false}
+  pause(){setActive(false);releaseInput();chat.quiet();$('hud').hidden=true;friend.root.visible=false},
+  resume(){setActive(true);$('hud').hidden=false}
 })
 const events=encounters({crowd,s,msg,sound,range,aura,hero,onApology:album.apology})
 const show=performances({hero,crowd,range,s,sound,msg,score,aura,canSee:n=>clearView(n.p,player,obstacles)})
@@ -473,7 +483,6 @@ function update(dt,frame=dt){
    $('progress').style.width=(100*act.elapsed/act.duration)+'%'
    $('playing').textContent=show.attacker?act.title:act.title+'　·　이동 시 취소'
  }
- album.play(hero,events)
 }
 function releaseInput(){
  keys.clear();stick.x=stick.z=0;drag=null
@@ -481,7 +490,7 @@ function releaseInput(){
  if(document.pointerLockElement)document.exitPointerLock()
 }
 function showMenu(){
- active=false
+ setActive(false)
  releaseInput()
  chat?.quiet()
  $('menu').hidden=false;$('hud').hidden=true
@@ -503,7 +512,7 @@ function showMenu(){
 const pad=$('stick')
 $('openShop').onclick=()=>{
  if(!active||intro||hero.act||events.mode!=='field'||$('openShop').disabled)return
- active=false
+ setActive(false)
  releaseInput()
  chat.quiet()
  $('hud').hidden=true
@@ -512,7 +521,7 @@ $('openShop').onclick=()=>{
 $('closeShop').onclick=()=>{
  if(!store.visible)return
  store.close()
- active=true
+ setActive(true)
  $('hud').hidden=false
 }
 let intro=null
@@ -563,8 +572,8 @@ function beginEnding(){
  if(document.pointerLockElement)document.exitPointerLock()
  const kettle=scene.getObjectByName('구세군 자선냄비')
  if(kettle)kettle.visible=false
- intro=opening({...sceneInputs,encore:hero,finish(photo){
-   active=false;presented=true;intro=null
+ intro=opening({...sceneInputs,encore:hero,onTransform:playTime.finish,finish(photo){
+   setActive(false);presented=true;intro=null
    keys.clear()
    if(kettle)kettle.visible=true
    player.copy(home)
@@ -572,10 +581,7 @@ function beginEnding(){
    cam.rotation.y=yaw
    follow.update(player,0,0,0,true)
    $('photo').src=$('savePhoto').href=photo
-   album.finish($('photo'))
-   $('given').textContent=s.hits.toLocaleString('ko-KR')+'회'
-   $('taken').textContent=s.received.toLocaleString('ko-KR')+'회'
-   $('earnings').textContent=s.begged.toLocaleString('ko-KR')+'원'
+   album.finish($('photo'),playTime.seconds)
    $('keepsake').hidden=false
    $('keepsake').focus({preventScroll:true})
  }})
@@ -606,7 +612,7 @@ if(classic)$('menu').hidden=false
 else{
  intro=opening({...sceneInputs,album,blow:()=>s.received++,finish:finishIntro})
  $('prologue').append(pad)
- active=true
+ setActive(true)
 }
 $('shutter').onclick=()=>action('KeyF')
 $('cancelPhoto').onclick=()=>action('cancelPhoto')
@@ -615,11 +621,12 @@ $('again').onclick=()=>location.reload()
 $('restart').onclick=$('again').onclick
 $('return').onclick=()=>{
  $('keepsake').hidden=true
+ album.close()
  events.resume()
  $('start').click()
 }
 $('start').onclick=()=>{
- active=true;$('menu').hidden=true
+ setActive(true);$('menu').hidden=true
  enableSound()
  if(intro){$('prologue').hidden=false;return}
  $('hud').hidden=false

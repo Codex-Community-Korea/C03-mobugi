@@ -1,44 +1,28 @@
 import dialogs from './dialogs.html?raw'
-import {camera} from './camera.js'
-import {hesitation,record,signature} from './record.js'
+import {snowPhoto} from './camera.js'
+import {formatDuration,record,signature,stopwatch} from './record.js'
 import {printStory} from './print.js'
 
 const $=id=>document.getElementById(id)
-function studio(print){
-  const modal=$('eveStudio'),image=$('evePrint'),save=$('eveSave'),share=$('eveShare')
-  const status=$('eveStatus'),colors=$('eveColors'),hint=$('eveHint')
-  let kind,version=0,file,url
-  const color=()=>colors.querySelector('[aria-pressed=true]').dataset.color
-  function clear(){
-    version++
-    image.hidden=true
+function reportCard(){
+  const image=$('evePrint'),save=$('eveSave'),share=$('eveShare')
+  const status=$('eveStatus'),loading=$('eveLoading')
+  let file,url,closed=false
+  function close(){
+    closed=true
+    if(url)URL.revokeObjectURL(url)
     image.removeAttribute('src')
     save.removeAttribute('href')
-    save.setAttribute('aria-disabled','true')
-    share.hidden=true
-    status.textContent=''
-    if(url)URL.revokeObjectURL(url)
     file=url=null
   }
-  async function select(type){
-    clear()
-    const request=version
-    kind=type
-    const strip=type==='strip'
-    $('eveCard').setAttribute('aria-pressed',String(!strip))
-    $('eveStrip').setAttribute('aria-pressed',String(strip))
-    colors.hidden=!strip
-    hint.textContent=strip?'포장지 색을 골라 보세요.':'친구는 어떤 판정을 받았을까요?'
-    const {data}=print
-    image.alt=strip?data.name+'의 크리스마스 네컷':[
-      data.name,data.time&&'눈사람을 부수기까지 '+data.time,data.rank&&'양심 '+data.rank,
-      ...data.rows.map(r=>r.join(' ')),data.title,data.line].filter(Boolean).join('. ')
-    const loading=$('eveLoading')
-    loading.hidden=false
-    loading.textContent='사진을 인화하고 있어요…'
+  async function show(data,cover){
+    $('clearTime').textContent=data.duration
+    image.alt=['크리스마스 인성 검사',data.name,data.title,data.line,
+      '클리어 시간 '+data.duration,data.time&&'눈사람을 부수기까지 '+data.time,
+      data.rank&&'양심 '+data.rank,...data.rows.map(r=>r.join(' '))].filter(Boolean).join('. ')
     try{
-      const result=await printStory({...print,kind,color:color()})
-      if(request!==version)return
+      const result=await printStory(data,cover)
+      if(closed)return
       file=result
       url=URL.createObjectURL(file)
       image.src=save.href=url
@@ -48,19 +32,10 @@ function studio(print){
       save.removeAttribute('aria-disabled')
       share.hidden=!(navigator.share&&navigator.canShare?.({files:[file]}))
     }catch(error){
-      if(request!==version)return
       console.warn(error)
-      loading.textContent='사진을 인화하지 못했어요. 아래에서 다시 선택해 주세요.'
-    }
-  }
-  $('eveCard').onclick=()=>select('report')
-  $('eveStrip').onclick=()=>select('strip')
-  for(const node of colors.children){
-    node.style.backgroundColor=node.dataset.color
-    node.onclick=()=>{
-      if(color()===node.dataset.color)return
-      for(const item of colors.children)item.setAttribute('aria-pressed',String(item===node))
-      select('strip')
+      // Keep the verdict readable even if the device cannot encode a JPEG.
+      loading.textContent=image.alt
+      save.hidden=true
     }
   }
   image.oncontextmenu=event=>event.stopPropagation()
@@ -71,7 +46,6 @@ function studio(print){
       if(error.name!=='AbortError')status.textContent='이미지를 저장한 뒤 스토리에서 선택해 주세요.'
     }
   }
-  save.onclick=()=>{status.textContent='저장한 사진을 인스타그램 스토리에서 골라 주세요.'}
   $('eveLink').hidden=!['http:','https:'].includes(location.protocol)
   $('eveLink').onclick=async()=>{
     const link=new URL(location.pathname,location.origin).href
@@ -87,30 +61,16 @@ function studio(print){
       window.getSelection().addRange(range)
     }
   }
-  $('eveClose').onclick=()=>modal.close()
-  modal.onclose=clear
-  $('eveStrip').disabled=print.frames.length!==4
-  const end=document.createElement('button')
-  end.id='eveEnd'
-  end.textContent='인성 검사 · 네컷 보기'
-  end.onclick=()=>{
-    if($('keepsake').hidden)return
-    modal.showModal()
-    select('report')
-  }
-  $('savePhoto').before(end)
+  return {show,close}
 }
 
 export function christmasAlbum({stats,bag,pause,resume}){
   document.body.insertAdjacentHTML('beforeend',dialogs)
-  const clock=hesitation(),roll=camera()
+  const clock=stopwatch(),card=reportCard()
   const naming=$('eveName'),input=$('eveInput')
-  for(const dialog of [naming,$('eveStudio')]){
-    // A typed F, E, Space or Escape must never advance a quest behind a dialog.
-    dialog.onkeydown=event=>event.stopPropagation()
-    dialog.onkeyup=event=>event.stopPropagation()
-  }
-  let name='',reply
+  // Typed characters must never advance the quest behind the dialog.
+  naming.onkeydown=naming.onkeyup=event=>event.stopPropagation()
+  let name='',reply,cover
   naming.onclose=()=>{
     name=signature(naming.returnValue==='skip'?'':input.value)
     resume()
@@ -122,13 +82,15 @@ export function christmasAlbum({stats,bag,pause,resume}){
   document.addEventListener('visibilitychange',visibility)
   return {
     watch,
-    smash(z){
+    smash(){
       clock.finish()
       document.removeEventListener('visibilitychange',visibility)
-      roll.snow(z,false)
     },
-    broken(z){roll.snow(z,true)},
-    play:roll.play,
+    broken(z){
+      if(cover!==undefined)return
+      try{cover=snowPhoto(z)}
+      catch(error){cover=null;console.warn('기념사진을 찍지 못했어요.',error)}
+    },
     apology(answer){
       reply=answer
       pause()
@@ -137,11 +99,11 @@ export function christmasAlbum({stats,bag,pause,resume}){
       naming.showModal()
       input.focus({preventScroll:true})
     },
-    finish(photo){
-      roll.finish(photo)
-      const {photos}=roll
-      studio({frames:roll.strip(),cover:photos.smash||photos.duel||photos.wake||photo,
-        data:record(stats,clock.seconds,name,bag.companion,true)})
-    }
+    finish(photo,elapsed){
+      const data=record(stats,clock.seconds,name,bag.companion,true)
+      card.show({...data,duration:formatDuration(elapsed)},cover||photo)
+      cover=null
+    },
+    close:card.close
   }
 }

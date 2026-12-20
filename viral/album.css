@@ -1,15 +1,5 @@
-/* Local selectors only. The postcard and HUD can be themed independently. */
-#postcard #eveEnd,#eveName,#eveStudio {
+#eveName {
   font:400 17px/1.3 var(--display);
-}
-#postcard #eveEnd {
-  width:100%;background:#ffe4a2;color:#26392f;border-radius:40px;
-  font-size:clamp(15px,1.42vw,19px);padding:.7em;margin-bottom:10px;box-shadow:0 3px #bc9656;
-}
-#postcard #eveEnd:hover {background:#fff6d5;text-decoration:none}
-#postcard #savePhoto {background:transparent;border:1px solid #eedab099;box-shadow:none;padding:.58em}
-#postcard #savePhoto:hover {background:#fff3d514}
-#eveName,#eveStudio {
   border:0;padding:0;background:none;max-width:100%;max-height:100dvh;
   color:#ffefd3;overscroll-behavior:contain;touch-action:pan-y;
 }
@@ -31,67 +21,10 @@
 #eveInput:focus {outline:2px solid #20765f;outline-offset:1px}
 .eve-submit {padding:12px 16px;background:#a52532;color:#fff5d9;border-radius:5px;min-height:46px}
 #eveDetail {margin-top:13px;color:#625544;font-size:14px;word-break:keep-all}
-#eveStudio::backdrop {background:#061a1cef;backdrop-filter:blur(12px)}
-#eveStudio {width:min(96vw,920px);margin:auto;overflow:auto}
-.eve-layout {
-  display:flex;align-items:center;justify-content:center;gap:clamp(28px,5vw,70px);
-  padding:18px 12px;
-}
-.eve-preview {
-  flex:none;position:relative;aspect-ratio:9/16;height:min(90dvh,79vw,888px);
-  display:grid;place-items:center;background:#051514;box-shadow:0 12px 50px #010e1166;
-}
-#evePrint {display:block;width:100%;height:100%;position:absolute;inset:0;-webkit-user-select:auto;user-select:auto;touch-action:pinch-zoom}
-#eveLoading {padding:18px;text-align:center;word-break:keep-all}
-.eve-tools {width:min(36vw,330px);display:flex;flex-direction:column;min-width:268px}
-.eve-heading,.eve-choices,.eve-actions,.eve-accessory,#eveColors {display:flex;align-items:center;gap:10px}
-.eve-heading {justify-content:space-between;margin-bottom:24px}
-.eve-heading h2 {font-size:36px;font-weight:400;margin:0}
-#eveClose {color:#f7e9ca;min-height:44px;padding:0 5px}
-#eveClose span {font:24px/1 sans-serif;vertical-align:-1px}
-.eve-choices {border-bottom:1px solid #faf1cc44}
-.eve-choices button {flex:1;color:#cedecc;min-height:48px;font-size:19px;border-bottom:3px solid transparent}
-.eve-choices [aria-pressed=true] {color:#ffdf92;border-color:#ffdf92}
-.eve-choices [disabled] {opacity:.55;cursor:default}
-.eve-accessory {min-height:74px;justify-content:center}
-#eveHint,#eveStatus {font-size:15px;text-align:center;color:#d7e4d9;word-break:keep-all}
-#eveColors {gap:14px;padding:8px}
-#eveColors button {width:28px;height:28px;border-radius:50%;border:1px solid #fff4d980;outline-offset:3px}
-#eveColors [aria-pressed=true] {outline:2px solid #ffdf92}
-.eve-actions a,.eve-actions button {
-  flex:1;text-align:center;text-decoration:none;background:#ffdf9f;color:#193e34;font-size:19px;
-  padding:13px 6px;border-radius:6px;touch-action:manipulation;
-}
-.eve-actions button {background:#b92938;color:#fff4d9}
-#eveSave[aria-disabled=true] {opacity:.45;pointer-events:none}
-#eveLink {min-height:46px;text-decoration:underline;text-underline-offset:4px}
-#eveStatus {min-height:24px;word-break:break-all;user-select:text;-webkit-user-select:text}
-#eveStudio :is(a,button):enabled:hover {filter:brightness(1.14)}
-@media(max-width:660px) and (orientation:portrait),(max-aspect-ratio:4/5) {
-  #eveStudio {width:100vw}
-  .eve-layout {flex-direction:column;gap:8px;padding:max(6px,env(safe-area-inset-top)) 12px max(4px,env(safe-area-inset-bottom))}
-  .eve-tools {width:min(94vw,440px);min-width:0}
-  .eve-heading {margin:0}
-  .eve-heading h2 {font-size:23px}
-  .eve-preview {height:min(125vw,max(285px,100dvh - 285px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
-  .eve-choices button {font-size:17px;min-height:42px}
-  .eve-accessory {min-height:48px}
-  .eve-actions a,.eve-actions button {padding:11px 4px}
-  #eveHint,#eveStatus {font-size:14px}
-  #eveLink {min-height:41px}
+
+@media(max-width:660px) and (orientation:portrait){
   .eve-note {padding:20px}
-  #postcard:has(#eveEnd) {padding-block:4vh;gap:2vh}
-  #postcard:has(#eveEnd) dl {margin-block:1.3vh}
-  #postcard:has(#eveEnd) dl div {padding-block:.42em}
 }
 @media(max-height:500px) and (orientation:landscape){
-  .eve-layout {padding:6px;gap:24px}
-  .eve-heading {margin-bottom:4px}
-  .eve-heading h2 {font-size:25px}
-  .eve-choices button {font-size:17px;min-height:40px}
-  .eve-accessory {min-height:52px}
   #eveName {overflow:auto;margin:auto;padding:15px 4px}
-  #postcard #eveEnd {padding:.42em;font-size:14px}
-  #postcard:has(#eveEnd) dl {margin-block:4px}
-  #postcard:has(#eveEnd) dl div {padding-block:.19em}
 }

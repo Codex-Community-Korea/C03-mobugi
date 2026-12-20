@@ -2,7 +2,7 @@ import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {singer,deliveries,couple} from './stories.js'
 import {tmpdir} from 'node:os'
-import {checkPrint,checkSharing} from './viral/check.mjs'
+import {checkPrint,checkSharing,mockSharing} from './viral/check.mjs'
 
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
@@ -20,6 +20,7 @@ try{
     await page.route(/\/game\.js(\?.*)?$/,async route=>{
       const response=await route.fetch()
       const source=(await response.text()).replace('if(active){\n   if(intro)intro.tick','if(false){\n   if(intro)intro.tick')
+        .replace('const playTime=stopwatch()','window.playMs=0;const playTime=stopwatch(()=>window.playMs)')
       await route.fulfill({response,body:source+`
         window.test={events,hero,cam,player,crowd,s,store,friend,aura,keys,scene,
           get time(){return time},get launched(){return launched},get speaker(){return speaker},
@@ -37,6 +38,7 @@ try{
     const out=(process.env.SHOTS_DIR||tmpdir())+'/christmas-'+mode+'-'
     const shot=name=>page.screenshot({path:out+name+'.jpg',quality:91})
     const step=t=>page.evaluate(t=>test.step(t),t)
+    const elapse=ms=>page.evaluate(ms=>window.playMs+=ms,ms)
     const go=(x,z)=>page.evaluate(([x,z])=>test.go(x,z),[x,z])
     const press=async key=>{
       if(mobile)await page.tap(key==='hit'?'[data-key="hit"]':'#hud [data-key="Key'+key.toUpperCase()+'"]')
@@ -62,6 +64,15 @@ try{
     assert.notEqual(cast[couple[0]].woman,cast[couple[1]].woman)
     await step(1)
     assert(!await page.isVisible('#beg'))
+    // Count 12.5 seconds of the prologue, 90 in the plaza and 23 at the final prompt.
+    await elapse(12500)
+    await page.evaluate(()=>{
+      Object.defineProperty(document,'hidden',{configurable:true,value:true})
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.playMs+=60000
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
     await shot('intro')
     await page.click('#smash')
     await step(12)
@@ -88,16 +99,18 @@ try{
       })
     }))
     const noAlbum=async()=>{
-      assert.equal(await page.locator('#eveNotice,#eveMenu,#eveEnd:visible,#eveStudio[open]').count(),0)
+      assert.equal(await page.locator('#keepsake:visible,#evePrint:visible,#clearTime:visible').count(),0)
       assert.equal(await page.getByRole('button',{name:/인성 검사|네컷/}).count(),0)
     }
     await noAlbum()
     assert.equal(await page.locator('#eveEnd').count(),0)
     await page.keyboard.press('Escape')
     await page.waitForSelector('#menu:visible')
+    await elapse(60000)
     await noAlbum()
     await page.click('#start')
     await page.waitForSelector('#hud:visible')
+    await elapse(90000)
     await press('b')
     await step(1.7)
     const kneeling=()=>page.evaluate(()=>{
@@ -144,6 +157,7 @@ try{
     await page.getByRole('button',{name:/여자친구/}).click()
     assert(await page.isDisabled('#buy'))
     await page.waitForTimeout(900)
+    await elapse(60000)
     await shot('shop')
     await page.click('#closeShop')
     const help=async()=>{
@@ -359,6 +373,7 @@ try{
     await page.waitForSelector('#eveName[open]')
     await noAlbum()
     assert.equal(await page.inputValue('#eveInput'),'')
+    await elapse(60000)
     await shot('name')
     await page.fill('#eveInput',mobile?'우진':'FEO 베테랑')
     await page.press('#eveInput','f')
@@ -395,7 +410,10 @@ try{
       return !scene.getObjectByName('Snowman')&&!scene.getObjectByName('Snowman button')&&
         head.getWorldDirection(cam.position.clone()).dot(aim)>.999
     }))
+    await mockSharing(page)
+    await elapse(23000)
     await page.click('#smash')
+    await elapse(10000)
     await step(5)
     await noAlbum()
     assert(await page.evaluate(()=>test.scene.getObjectByName('Snowman')?.visible))
@@ -404,18 +422,12 @@ try{
     assert(await page.evaluate(()=>document.getElementById("photo").naturalWidth===1600))
     await page.waitForTimeout(800)
     await shot('end')
-    await page.click('#eveEnd')
     await checkPrint(page,out+'report',true)
     assert.match(await page.getAttribute('#evePrint','alt'),mobile?/우진/:/FEO 베테랑/)
-    assert(await page.isEnabled('#eveStrip'))
-    await page.click('#eveStrip')
-    await checkPrint(page,out+'strip',true)
+    assert.equal(await page.innerText('#clearTime'),'2분 05초')
+    assert.match(await page.getAttribute('#evePrint','alt'),/클리어 시간 2분 05초/)
+    assert.equal(await page.locator('#eveEnd,#eveStrip,#eveStudio,#eveColors').count(),0)
     await checkSharing(page)
-    await page.click('#eveClose')
-    await page.click('#eveEnd')
-    await page.waitForSelector('#eveStudio[open]')
-    await page.keyboard.press('Escape')
-    await page.waitForSelector('#eveStudio',{state:'hidden'})
     await page.click('#return')
     await step(.1)
     assert(await page.isVisible('#hud'))

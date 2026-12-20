@@ -433,9 +433,19 @@ header b { font-weight:inherit }
   border:1px solid #eabc704d;outline:1px solid #f5d69328;outline-offset:5px;
 }
 #postcard{
-  width:min(87vw,1230px,170vh);display:grid;grid-template-columns:1.87fr 1fr;
-  align-items:center;gap:6%;padding:5vh 0;animation:develop .65s ease-out both;
+  display:flex;align-items:center;justify-content:center;gap:min(6vw,88px);
+  padding:5dvh 0;animation:develop .65s ease-out both;font:400 17px/1.25 var(--display);
 }
+.eve-preview{
+  flex:none;position:relative;aspect-ratio:9/16;height:min(90dvh,78vw,932px);
+  display:grid;place-items:center;background:#134b3c;box-shadow:0 15px 48px #010e1170;
+}
+#evePrint{
+  position:absolute;inset:0;display:block;width:100%;height:100%;
+  -webkit-user-select:auto;user-select:auto;touch-action:pan-y pinch-zoom;
+}
+#eveLoading{position:absolute;inset:0;display:grid;place-items:center;padding:8%;text-align:center;word-break:keep-all;overflow:auto}
+.eve-tools{width:min(39vw,52dvh,430px);min-width:265px;container-type:inline-size}
 #postcard figure{
   margin:0;background:#fff7e5;color:#253d39;
   padding:2.2% 2.2% 0;transform:rotate(-2.5deg);
@@ -444,44 +454,48 @@ header b { font-weight:inherit }
 #photo{display:block;width:100%;aspect-ratio:8/5;user-select:auto}
 #postcard figcaption{
   display:flex;justify-content:space-between;align-items:center;
-  padding:3% 1%;font:bold clamp(16px,2.2vw,31px)/1 Georgia,serif;letter-spacing:-.04em;
+  padding:3% 1%;font:bold 5.5cqw/1 Georgia,serif;letter-spacing:-.04em;white-space:nowrap;
 }
-#postcard figcaption span{font:700 clamp(9px,.9vw,13px) system-ui;letter-spacing:.12em;color:#a8332a}
-#greeting{
-  font:italic bold min(5.8vw,9.7vh,85px)/.96 Georgia,serif;
-  letter-spacing:-.058em;color:#fff2d5;margin:0;
+#postcard figcaption span{font:700 2.6cqw system-ui;letter-spacing:.12em;color:#a8332a}
+.eve-time{
+  margin:clamp(15px,3dvh,32px) 0 clamp(12px,2dvh,24px);display:flex;
+  align-items:center;justify-content:space-between;font-size:clamp(17px,1.7vw,23px);
 }
-#postcard dl{margin:clamp(14px,3vh,34px) 0;font-size:clamp(14px,1.24vw,19px);line-height:1.35}
-#postcard dl div{
-  display:flex;align-items:baseline;justify-content:space-between;
-  padding:.65em 0;border-bottom:1px solid #d6c59838;
+#clearTime{font-size:clamp(22px,9cqw,38px);font-weight:400;color:#ffda80;font-variant-numeric:tabular-nums}
+#keepsake :is(a,button){text-align:center;text-decoration:none;touch-action:manipulation}
+.eve-actions,.eve-links,#postcard .after{display:flex;align-items:center;gap:10px}
+.eve-tools :is(a,button){flex:1;padding:12px 0;font-size:clamp(15px,1.38vw,18px)}
+.eve-actions :is(a,button){
+  color:#173b32;background:#ffe099;border-radius:40px;
+  box-shadow:0 3px #ae7c42;font-size:clamp(17px,1.6vw,21px);
 }
-#postcard dt{color:#e1eadf;font-weight:500}
-#postcard dd{font-size:1.27em;font-variant-numeric:tabular-nums;font-weight:800;color:#ffdd90;margin:0}
-#savePhoto{
-  display:block;text-align:center;border-radius:40px;background:#bc3039;color:white;
-  font-size:clamp(14px,1.42vw,19px);text-decoration:none;padding:.85em 10px;
-  border:1px solid #ee8a70a6;box-shadow:0 3px 0 #731c23;
-}
-#savePhoto:hover{background:#ce4047}
-#postcard .after{display:flex;justify-content:space-evenly;margin-top:.75em}
-#postcard button{background:transparent;padding:.55em;color:#f0dfc0;box-shadow:none;font-size:clamp(12px,1.18vw,16px)}
-#postcard button:hover{text-decoration:underline;color:white}
-#keepsake *{touch-action:pan-y}
+#eveSave[aria-disabled=true]{opacity:.45;pointer-events:none}
+#eveShare{background:#bd303e;color:#fff4dc;box-shadow:0 3px #761b25}
+.eve-links{margin-top:5px;color:#fff1ce}
+.eve-links a{color:inherit}
+#keepsake .eve-links :is(a,button):hover{text-decoration:underline;text-underline-offset:4px}
+#eveStatus{font-size:15px;text-align:center;word-break:break-all;user-select:text;-webkit-user-select:text}
+#eveStatus:not(:empty){padding-bottom:8px}
+#postcard .after{padding-top:clamp(9px,2dvh,19px);border-top:1px dashed #f5deb55c}
+#postcard .after button{border-radius:40px;border:1px solid #f5deb566}
+#return{background:#23604f}
+#postcard :is(a,button):hover{filter:brightness(1.15)}
 @keyframes develop{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-@media(max-aspect-ratio:1/1){
-  #postcard{width:min(85vw,56vh);grid-template-columns:1fr;gap:3vh;padding:6vh 0 4vh}
-  #greeting{text-align:center;font-size:min(9.6vw,6vh)}
-  #greeting br{display:none}
-  #postcard dl{margin:2vh 0}
+@media(max-aspect-ratio:4/5),(max-width:640px) and (orientation:portrait){
+  #postcard{flex-direction:column;gap:0;padding:max(16px,env(safe-area-inset-top)) 0 max(16px,env(safe-area-inset-bottom))}
+  .eve-preview{height:min(158vw,max(456px,100dvh - 238px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+  .eve-tools{width:min(88vw,430px);min-width:0}
+  #postcard figure{display:none}
+  .eve-time{margin:10px 0}
+  #clearTime{font-size:26px}
 }
-@media(max-height:500px) and (orientation:landscape){
-  #postcard{width:min(89vw,175vh);grid-template-columns:1.6fr 1fr;padding:5vh 0}
-  #greeting{font-size:9vh}
-  #postcard dl{margin:2vh 0;font-size:clamp(11px,3.2vh,14px)}
-  #postcard dl div{padding:.34em 0}
-  #savePhoto{padding:.55em;font-size:13px}
-  #postcard .after{margin-top:5px}
+@media(max-height:540px) and (orientation:landscape){
+  #postcard{padding:4dvh 0;gap:6vw}
+  .eve-preview{height:92dvh}
+  .eve-tools{width:min(46vw,370px);min-width:0}
+  #postcard figure{display:none}
+  .eve-tools :is(a,button){padding:10px 0}
+  .eve-time{margin:0 0 12px}
 }
 
 #aura { display:flex; flex-direction:column; align-items:stretch }
@@ -525,7 +539,6 @@ header b { font-weight:inherit }
 }
 #buskerTag { pointer-events:none }
 #hud:is([data-mode="gather"],[data-mode="fight"],[data-mode="chase"]) :is(#talk,#beg,#mouseGuide) { visibility:hidden }
-#postcard dl,#postcard button,#savePhoto { font-family:var(--display) }
 @media(max-width:800px) {
   #openShop { font-size:16px; padding:0 10px; height:40px }
   #wallet { font-size:16px }
