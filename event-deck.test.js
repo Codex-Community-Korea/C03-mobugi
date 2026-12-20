@@ -31,7 +31,7 @@ test('완료된 사건은 한 번만 기록하고, 무시한 사건은 만료한
 import {people,concertLine} from './stories.js'
 test('도운 사람만 듀엣에 참여하고 다른 결말과 구분된다',()=>{
  const singer={id:'singer',kind:'friend'}, neighbor={id:'neighbor',kind:'friend'}
- assert.equal(new Set(Object.values(people).map(e=>e.actor)).size,6)
+ assert.equal(new Set(Object.values(people).map(e=>e.actor)).size,4)
  assert.match(concertLine([singer,neighbor]),/두 사람/)
  assert.doesNotMatch(concertLine([singer,{...neighbor,kind:'hurt'}]),/두 사람/)
  assert.match(concertLine([{kind:'theft'}]),/아빠/)

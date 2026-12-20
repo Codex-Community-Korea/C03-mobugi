@@ -22,8 +22,8 @@ export function part(parent,x,y,z,w,h,d,color,geo=cube,lit=false){
  parent.add(m);m.position.set(x,y,z);m.scale.set(w,h,d);return m
 }
 const city=group(),box=(...args)=>part(city,...args),gold=0xffcb62,white=0xe6efff,wood=0x673934,red=0xb51e35,green=0x125049
-export const obstacles=[],shops=[]
-function block(x,z,r){obstacles.push({x,z,r})}
+export const obstacles=[],cars=[]
+function block(x,z,r,height){obstacles.push({x,z,r,height})}
 function canvasTexture(draw,w=128,h=w){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'))
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return map
@@ -77,65 +77,13 @@ function pine(x,z,h,main=false){
  for(let i=0;i<10;i++){let a=i*Math.PI/5,r=i%2?.39:.93;shape[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}
  shape.closePath()
  box(x,10.35,z,1,1,1,0xffe099,new T.ExtrudeGeometry(shape,{depth:.15,bevelEnabled:false}),true)
- for(let i=0;i<16;i++){let X=Math.sin(i*2.4)*3,Z=Math.cos(i*2.4)*3
- box(X,.36,Z,.76,.72,.76,i%2?red:green);box(X,.37,Z,.13,.75,.78,gold);box(X,.38,Z,.78,.76,.13,gold)}
+
 }
 pine(0,0,10,true)
 for(let i of [-1,1])for(let j of [-1,1]){
  pine(i*16,j*15,6);pine(i*13,j*17,4);pine(i*17,j*11,5)
 }
-downtown({scene,city,group,part,sign,block,bulb,shadow,canvasTexture})
-const steam=[]
-const mug=new T.CylinderGeometry(.086,.063,.2,10)
-const pastry=new T.SphereGeometry(1,10,6)
-for(let i of [-1,1])for(let j of [-1,1]){
- const x=i*8,z=j*7,name=i<0?(j>0?'붕어빵':'선물 가게'):(j>0?'핫초코':'고양이 간식')
- shops.push({x,z,name,price:j>0?300:500})
- block(x,z,1.86);shadow(scene,x,z,3)
- box(x,.56,z,4,1.1,2,0x27171b)
- for(let k=-9;k<=9;k++)box(x+k*.21,.56,z,.198,1.07,2.04,k%3?0x79432d:0x583020)
- for(let k of [-1,1]){
-   box(x,1.88,z+k*.33,3.5,.065,.31,wood)
-   for(let l=-6;l<=6;l++){
-     box(x+l*.227,2.02,z+k*.35,.112,.24,.112,[0x203e34,0x7d1921,0x923a27][(l+6)%3])
-     box(x+l*.227,2.166,z+k*.35,.054,.066,.058,0x1e2025)
-     box(x+l*.227,2.03,z+k*.35,.115,.067,.115,0xffd593)
-   }
-   const X=x+1.28*k
-   box(X,1.77,z+k*.97,.83,1.14,.065,0xa16432)
-   box(X,1.77,z+k*1.016,.766,1.08,.04,0x102022)
-   for(let [y,label] of [[2.08,'✦ MENU ✦'],[1.81,name],[1.49,j>0?'₩ 300':'₩ 500']]){
-     const board=sign(scene,label,X,y,z+k*1.05,y===2.08?.76:1)
-     if(k<0)board.rotation.y=Math.PI
-   }
-   for(let l=-3;l<=3;l++){
-    const px=x+l*.31-.19*k
-    if(i<0&&j>0)box(px,1.337,z+k*.88,.148,.087,.069,0xf8a950,pastry).rotation.z=.31
-    else if(j>0){
-     box(px,1.33,z+k*.91,1,1,1,red,mug)
-     box(px,1.44,z+k*.91,.086,.025,.086,0xffedcf,pastry)
-    }else{
-     box(px,1.37,z+k*.89,.23,.26,.24,l%2?green:red)
-     box(px,1.37,z+k*.89,.035,.266,.25,gold)
-    }
-   }
-   if(j>0)for(let n=0;n<9;n++){
-    const puff=new T.Sprite(new T.SpriteMaterial({map:glow,opacity:.2,transparent:true,depthWrite:false}))
-    scene.add(puff);steam.push({puff,x:x+k*(n%3)*.31,z:z+k*.91,phase:n*.273})
-   }
- }
- for(let k of [-1,1]){
- box(x+k*1.8,1.7,z,.19,3.4,1.85,wood)
- box(x,1.16,z+k,4.2,.14,.55,0xb77645)
- box(x,3,z+k,4.36,.66,.17,green)
- let s=sign(scene,name,x,3,z+k*1.105,2.54);if(k<0)s.rotation.y=Math.PI
- for(let l=-8;l<=8;l++)bulb(x+l*.25,2.59,z+k*1.12)
- }
- box(x,2,z,3.7,2,.15,0xffb552,cube,true)
- for(let l=0;l<14;l++)box(x+l*.32-2.08,3.52,z,.32,.45,2.8,l%2?white:red)
- box(x,3.81,z,4.55,.18,2.85,white)
-
-}
+downtown({scene,city,cars,group,part,sign,block,bulb,shadow,canvasTexture})
 for(let x of [-5,5])for(let z of [-14,-5,5,14]){
  block(x,z,.26);box(x,1.9,z,.14,3.8,.14,0x20253b);box(x,.4,z,.36,.8,.36,0x24354a)
  box(x,3.9,z,.52,.78,.52,0xffdc85,cube,true);box(x,4.5,z,.55,.45,.55,0x252841,cone)
@@ -184,11 +132,6 @@ export const halos=points(lights,{size:1.24,map:glow,vertexColors:true,blending:
 halos.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
 const snow=points(Array.from({length:10500},(_,i)=>i%3===1?Math.random()*22:Math.random()*46-23),{size:.095,map:glow})
 export function weather(dt,t){
- for(let {puff,x,z,phase} of steam){
-  const u=(t*.61+phase)%1
-  puff.position.set(x+u*.19+Math.sin(t*3+phase)*.05,1.44+u*.91,z)
-  puff.scale.set(.18+u*.5,.33+u*.45,1);puff.material.opacity=.32*(1-u)
- }
  let p=snow.geometry.attributes.position
  for(let i=0;i<p.count;i++)p.setY(i,(p.getY(i)-dt*(.65+i%4*.29)+22)%22)
  p.needsUpdate=true;snow.position.x=Math.sin(t)*.45

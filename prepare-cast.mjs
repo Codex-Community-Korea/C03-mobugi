@@ -11,11 +11,12 @@ import os from 'node:os'
 
 const out='local-cast'
 fs.mkdirSync(out,{recursive:true})
-const tmp=fs.mkdtempSync(join(os.tmpdir(),'winter-'))
+const dirs=process.argv.slice(2).filter(x=>x!=='--motions-only')
+const find=name=>dirs.map(dir=>join(dir,name+'.fbx')).find(f=>fs.existsSync(f))
 const clean=name=>name.replace(/^mixamorig\d*/,'')
 T.TextureLoader.prototype.load=function(uri){const t=new T.Texture();t.uri=uri;return t}
 function load(name){
- const file=process.argv.slice(2).map(dir=>join(dir,name+'.fbx')).find(f=>fs.existsSync(f))
+ const file=find(name)
  if(!file)throw Error('Missing '+name)
  const b=fs.readFileSync(file)
  return new FBXLoader().parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')
@@ -34,21 +35,31 @@ async function texture(map,size){
  return 'data:image/jpeg;base64,'+fs.readFileSync(dst).toString('base64')
 }
 const clips={}
-for(const [key,file] of Object.entries({walk:'anim_walk',idle:'anim_nervously_look_around',fall:'anim_knocked_out',panic:'Terrified',punch:'anim_cross_punch'})){
+const extras={beg:'Praying',dance:'Silly Dancing',busk:'Guitar Playing',
+  build:'Kneeling Inspecting',combo:'anim_boxing_combo',run:'Running',gather:'Picking Up'}
+for(const [key,file] of Object.entries({walk:'anim_walk',idle:'anim_nervously_look_around',fall:'anim_knocked_out',panic:'Terrified',punch:'anim_cross_punch',...extras})){
+ if(extras[key]&&!find(file))continue
  const model=load(file),clip=model.animations[0]
  const height=model.children.find(n=>n.name.endsWith('Hips')).position.y
  clip.name=key
- clip.tracks=clip.tracks.filter(t=>!t.name.includes('Hand') && (t.name.endsWith('.quaternion')||t.name.endsWith('Hips.position')))
+ clip.tracks=clip.tracks.filter(t=>(extras[key]||!t.name.includes('Hand')) && (t.name.endsWith('.quaternion')||t.name.endsWith('Hips.position')))
  for(let t of clip.tracks){
   t.name=clean(t.name)
   if(t.name==='Hips.position')for(let i=0;i<t.values.length;i+=3){
     t.values[i+1]/=height
-    if(key==='fall'||key==='panic')t.values[i]=t.values[i+2]=0
+    if(key==='beg'){
+      // Keep the feet near the interaction point as the knees move forward.
+      t.values[i]-=4
+      t.values[i+2]=(t.values[i+2]+30)*.55
+    }
+    if(['fall','panic','run','combo'].includes(key))t.values[i]=t.values[i+2]=0
   }
  }
  clips[key]=T.AnimationClip.toJSON(clip.optimize())
 }
 save('motion',clips)
+if(process.argv.includes('--motions-only'))process.exit(0)
+const tmp=fs.mkdtempSync(join(os.tmpdir(),'winter-'))
 for(const name of ['david','joe','brian']){
  const model=load(name+'_tpose'),maps={},bones=[],parts=[],index=new Map()
  // FBX creates duplicate joints for separate garments. Keep one hierarchy.

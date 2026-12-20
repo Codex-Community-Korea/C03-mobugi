@@ -1,13 +1,5 @@
 // An encounter has a world target, a short interaction and a lasting response.
 export const people = {
-  santa: {
-    actor:0, who:'산타 알바생 민수', title:'퇴근까지 한 상자',
-    intro:'막차가 끊겨요. 마지막 배달 좀 맡아줄래요?',
-    ask:'대신 배달하기', goal:'순찰 중인 지연에게 선물 배달',
-    success:'“드디어 퇴근이다! 막차 전에 한 곡만 듣고 갈게요.”',
-    again:'“아까 그 배달 덕에 오늘은 집에 가요.”', credit:'민수의 퇴근 종',
-    hurt:'“산재 신청서에 바게트라고 써도 돼요?”'
-  },
   cop: {
     actor:14, who:'야간 순경 지연', title:'아무도 안 보는 동안',
     intro:'혼자 순찰만 세 시간째예요. 눈싸움 한 판 어때요?',
@@ -15,14 +7,6 @@ export const people = {
     success:'“두 발 다 명중! 저도 잠깐 어린애 같았어요.”',
     again:'“다음엔 제가 먼저 던질 거예요.”', credit:'지연의 호루라기',
     hurt:'“눈싸움이랬지, 주먹싸움이랬어요?”'
-  },
-  baker: {
-    actor:5, who:'붕어빵 사장님 옥자', title:'마지막 세 봉지',
-    intro:'오늘 첫 손님이자 마지막 손님이네. 시식 좀 돌려줄래?',
-    ask:'시식 배달', goal:'손님 세 명 곁으로 달려가 붕어빵 나눠주기',
-    success:'“저기 줄 선 것 좀 봐! 자네 몫은 따로 뒀어.”',
-    again:'“아까 그 손님들이 열 봉지나 사 갔어!”', credit:'옥자의 따끈한 간식',
-    hurt:'“다음부터 꼬리만 줄 거야!”'
   },
   worker: {
     actor:1, who:'회사원 도윤', title:'사원증 없는 첫날',
@@ -34,8 +18,8 @@ export const people = {
   },
   neighbor: {
     actor:7, who:'거리의 이웃 태식', title:'라디오에 나오던 목소리',
-    intro:'나도 한땐 가수였지. 내 노래가 든 테이프를 고양이가 물고 갔어.',
-    ask:'테이프 찾기', goal:'주황 고양이에게 다가가 테이프 돌려받기',
+    intro:'나도 한땐 가수였지. 내 노래가 든 테이프를 벤치에 두고 왔어.',
+    ask:'테이프 찾기', goal:'벤치에 두고 온 테이프 찾기',
     success:'“20년 만에 이 전주를 듣네. 한 소절만 불러볼까?”',
     again:'“나 오늘 다시 무대에 서는 거야?”', credit:'태식의 깜짝 듀엣',
     hurt:'“옛날에도 이런 관객이 있었지.”'

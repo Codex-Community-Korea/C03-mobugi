@@ -9,7 +9,16 @@ try{
  await page.route(/\/game\.js(\?.*)?$/, async route=>{
    const response=await route.fetch()
    await route.fulfill({response,body:(await response.text())+
-    '\nwindow.testScene={cam,player,crowd,cats,events,scene,s,at(v){time=v},go(p){player.x=p.x; player.z=p.z+1.7; cam.rotation.set(-.16,0,0)}}'})
+    `
+    window.testScene={cam,player,crowd,events,scene,s,aura,at(v){time=v},go(p){
+      // Reserve a clear approach for this interaction, including the snowball trajectory.
+      if(crowd.some(n=>n.p===p))p.set(0,0,8)
+      for(const n of crowd){
+        if(n.p!==p&&Math.abs(n.p.x-p.x)<2&&Math.abs(n.p.z-p.z)<5)n.p.set(n.i-8,0,-11)
+      }
+      player.x=p.x;player.z=p.z+1.7
+      cam.rotation.set(-.16,0,0)
+    }}`})
  })
  await page.route(/\/encounters\.js(\?.*)?$/,async route=>{
    const response=await route.fetch()
@@ -22,21 +31,21 @@ try{
  }
  const go=async()=>{await page.evaluate(()=>testScene.go(testScene.events.focus()));await page.waitForTimeout(190)}
  const play=async()=>{
-   await page.goto('http://127.0.0.1:5173/')
+   await page.goto('http://127.0.0.1:5173/?classic')
    await page.waitForFunction(()=>!!window.testScene,null,{timeout:5000})
    await page.click('#start')
+   await page.evaluate(()=>{testScene.aura.award('busk',{});testScene.aura.award('dance',{})})
  }
  await play()
- for(let i=0;i<6;i++){
-   await jump(4+i*35)
+ for(let i=0;i<4;i++){
+   await jump(4+i*52.5)
    const key=await page.evaluate(()=>testScene.events.clock.current.id)
    if(i===0)await shot('intro')
    await go()
    await page.keyboard.press('f')
    await page.waitForTimeout(210)
-   if(key==='santa'){await go();await page.keyboard.press('f')}
+   assert.equal(await page.evaluate(()=>testScene.events.clock.current.stage),1)
    if(key==='neighbor'||key==='worker'){await go();await page.keyboard.press('e')}
-   if(key==='baker')for(let j=0;j<3;j++)await page.evaluate(()=>{if(testScene.events.clock.current)testScene.go(testScene.events.focus())}).then(()=>page.waitForTimeout(240))
    if(key==='cop'){
      for(let j=0;j<2;j++){
        await page.evaluate(()=>{let p=testScene.events.focus();testScene.go(p);testScene.player.z+=1.8})
@@ -77,16 +86,11 @@ try{
  await page.waitForTimeout(200)
  assert.equal(await page.evaluate(()=>testScene.events.clock.log[0]?.kind),'hurt')
  await play() // Test theft separately, without fleeing witnesses from the hit test.
- for(let slot=1;slot<5;slot++){
-   await jump(4+slot*35)
-   if(await page.evaluate(()=>testScene.events.clock.current.id==='worker')){
-     await go();await page.keyboard.press('f')
-     assert.equal(await page.evaluate(()=>testScene.events.clock.current.stage),1)
-     await go();await page.keyboard.press('f')
-     await page.waitForTimeout(100)
-     assert.equal(await page.evaluate(()=>testScene.events.clock.log.at(-1).kind),'theft')
-     break
-   }
- }
+ await jump(4)
+ await go();await page.keyboard.press('f')
+ assert.equal(await page.evaluate(()=>testScene.events.clock.current.stage),1)
+ await go();await page.keyboard.press('f')
+ await page.waitForTimeout(100)
+ assert.equal(await page.evaluate(()=>testScene.events.clock.log.at(-1).kind),'theft')
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

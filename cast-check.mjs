@@ -4,7 +4,7 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 try{
 const page=await browser.newPage({viewport:{width:1000,height:650}})
 page.on('pageerror',e=>console.log(e));page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,170))})
-await page.goto('http://127.0.0.1:5173/')
+await page.goto('http://127.0.0.1:5173/?classic')
 const count=await page.evaluate(async()=>{
  const {scene,cam}=await import(performance.getEntriesByType('resource').find(r=>r.name.includes('/world.js')).name)
  window.cam=cam;window.player=scene.getObjectByName("Player")

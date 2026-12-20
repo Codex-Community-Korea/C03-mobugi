@@ -1,5 +1,6 @@
 import {T,scene,cam,group,part,halos} from './world.js'
 import {evening,eventClock} from './event-deck.js'
+import {stage as deck} from './platforms.js'
 import {people,concertLine} from './stories.js'
 
 const $=id=>document.getElementById(id)
@@ -21,11 +22,11 @@ function makeProps(){
   part(tape,0,.02,0,.33,.13,.055,0xff9c55)
   for(const x of [-.08,.08])part(tape,x,.02,0,.035,.035,.035,night,sphere)
   const stage=group()
-  part(stage,0,.127,0,4.65,.25,1.65,0x432236)
+  part(stage,0,deck.height/2,0,deck.width,deck.height,deck.depth,0x432236)
   part(stage,0,.216,.84,4.65,.046,.046,gold,undefined,true)
   const light=new T.PointLight(0xffce99,16,6)
   light.position.set(0,2.92,1.23);stage.add(light)
-  stage.position.set(0,0,4.4)
+  stage.position.set(deck.x,0,deck.z)
   for(const x of [-1.8,1.8]){
     part(stage,x,.54,0,.67,1.08,.52,night)
     for(const [y,r] of [[.38,.25],[.84,.13]])part(stage,x,y,.27,r,r,.04,0x394158,sphere)
@@ -36,17 +37,17 @@ function makeProps(){
   }
   const lamps=[]
   for(let j=0;j<15;j++)lamps.push(part(stage,(j-7)*.26,.31,.72,.058,.058,.058,j%2?gold:0xff5244,sphere,true))
-  for(const p of [tape,snowman,envelope,stage])p.visible=false
+  for(const p of [tape,snowman,envelope])p.visible=false
   return {tape,snowman,envelope,stage,lamps}
 }
 
-export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
-  const plan=evening('santa',['worker','cop','neighbor','baker'],'singer',4)
+export function encounters({crowd,s,msg,sound,range,player,score}){
+  const plan=evening('worker',['cop','neighbor'],'singer',2)
   const clock=eventClock(plan,3,213)
   const {tape,snowman,envelope,stage,lamps}=makeProps()
   const projection=new T.Vector3()
   const marker=$('waypoint'),panel=$('episode'),beat=$('beat')
-  const customer=[6,9,11],beacons=[[0,8],[-6,-2],[7,-3],[1,-9]]
+  const beacons=[[0,8],[-6,-2],[7,-3],[1,-9]]
   const friendly=()=>clock.log.filter(e=>e.kind==='friend')
   const remembered=new Map()
   const actor=()=>crowd[people[clock.current.id].actor]
@@ -73,11 +74,9 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
     const e=clock.current
     if(!e.stage)return actor().p
     switch(e.id){
-      case 'santa':return crowd[14].p
-      case 'baker':return crowd[customer[e.progress]].p
       case 'worker':return envelope.position
       case 'cop':return snowman.position
-      case 'neighbor':return cats[e.cat].position
+      case 'neighbor':return tape.position
       default:return actor().p
     }
   }
@@ -90,7 +89,7 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
       envelope.position.set(Math.random()<.5?-3.5:3.5,.6,12.2)
     }
     if(e.id==='neighbor'){
-      e.cat=Math.floor(Math.random()*cats.length)
+      tape.position.set(-3.5,.58,17.6)
       tape.visible=true
     }
     if(e.id==='cop'){
@@ -102,45 +101,40 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
     sound(580,.19,.07,870)
     msg(e.id==='singer'&&remembered.get(crowd[7])?.kind==='friend'?'“설마 저분… 엄마가 맨날 듣던 그분이에요?”':people[e.id].goal,2.6)
   }
-  function label(){
+  function label(speaker){
     const e=clock.current
     if(!e||!near(focus()))return ''
-    if(!e.stage)return actor().down>0?'':talk+'  '+people[e.id].ask
+    if(!e.stage)return speaker===actor()?talk+'  '+people[e.id].ask:''
     switch(e.id){
-      case 'santa':return talk+'  민수의 선물 전달'
       case 'worker':return use+'  돌려주기　'+talk+'  1,500원 챙기기'
-      case 'neighbor':return use+'  테이프 돌려받기'
+      case 'neighbor':return use+'  테이프 줍기'
       case 'singer':return use+'  박수'
       default:return ''
     }
   }
   // Only consume an input if the matching contextual action is on screen.
-  function input(code){
+  function input(code,speaker){
     const e=clock.current
-    if(!label())return false
+    if(!label(speaker))return false
     if(!e.stage){
       if(code!=='KeyF')return false
       begin();return true
     }
     if(e.id==='worker'){
       if(code==='KeyF'){
-        alarm()
-        finish('theft','지갑 속 사진 한 장이 눈 위에 떨어졌다. 수배 상승','“그 봉투… 어디서 났어요?”',1500)
-      }else finish('friend',null,null,300)
+        score('theft')
+        finish('theft','지갑 속 사진 한 장이 눈 위에 떨어졌다.','“그 봉투… 어디서 났어요?”',1500)
+      }else{score('return');finish('friend',null,null,300)}
       return true
     }
-    if(e.id==='santa'&&code==='KeyF'){
-      s.gifts++;s.heat=Math.max(0,s.heat-2)
-      finish('friend',null,null,400);return true
-    }
     if(e.id==='neighbor'&&code==='KeyE'){
-      cats[e.cat].follow=true
+      score('return')
       finish('friend');return true
     }
     if(e.id==='singer'&&code==='KeyE'){
       const count=(now-e.started)/1.25
       if(Math.abs(count%1-.5)<.21&&beatNumber!==Math.floor(count)){
-        beatNumber=Math.floor(count);e.progress++;sound(590+120*e.progress,.21,.08)
+        score('clap');beatNumber=Math.floor(count);e.progress++;sound(590+120*e.progress,.21,.08)
         if(e.progress===3)finish('friend')
       }else sound(140,.07,.04)
       return true
@@ -156,10 +150,10 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
   }
   function onSnowball(a){
     const e=clock.current
-    if(!snowman.visible||!a.thrown||a.name!=='눈덩이'||range(a.p,snowman.position)>.72||a.p.y>2.14||a.p.y<0)return false
+    if(!snowman.visible||!a.thrown||range(a.p,snowman.position)>.72||a.p.y>2.14||a.p.y<0)return false
     sound(950,.29,.07,270)
     if(++e.progress===2){
-      s.heat=Math.max(0,s.heat-2);finish('friend')
+      finish('friend')
     }else{
       const next=e.targets[1]
       snowman.position.set(next.x,0,next.z)
@@ -178,7 +172,7 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
     marker.style.left=(50+45*x)+'%'
     marker.style.top=(50-48*y)+'%'
     marker.textContent=(off?(side===1?'▶ ':'◀ '):'◆ ')+Math.round(range(p))+'m'
-    marker.hidden=near(p)&&!off&&!!label()
+    marker.hidden=near(p)&&!off
   }
   function tick(time){
     now=time
@@ -194,7 +188,7 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
     const e=clock.current
     if(!e)return concert(time)
     const data=people[e.id],p=focus(),n=actor()
-    n.storyWait=!e.stage||e.id==='singer'
+    n.storyWait=e.id==='singer'&&!!e.stage
     if(n.storyWait&&range(n.p)<7)n.angle=Math.atan2(player.x-n.p.x,player.z-n.p.z)
     panel.hidden=false
     $('remaining').textContent=Math.ceil(e.until-time)+'초'
@@ -208,19 +202,8 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
         snowman.rotation.y=Math.atan2(cam.position.x-p.x,cam.position.z-p.z)
         line=(touch?'던지기':'빈손 우클릭')+' · 눈사람 맞히기 '+e.progress+'/2'
       }
-      if(e.id==='baker'){
-        if(range(p)<1.85){
-          crowd[customer[e.progress]].queue={x:-9+e.progress,z:9.62,until:time+16}
-          sound(520+e.progress*140,.22,.06)
-          if(++e.progress===3){
-            stock();finish('friend',null,null,500);return
-          }
-          msg('“어? 아직 가게 열었어요?”')
-        }
-        line=data.goal+' '+e.progress+'/3'
-      }
       if(e.id==='neighbor'){
-        tape.position.set(p.x,p.y+.95,p.z)
+        tape.position.y=.58+Math.sin(time*3)*.06
         tape.rotation.y=Math.atan2(cam.position.x-p.x,cam.position.z-p.z)
       }
       if(e.id==='singer'){
@@ -266,17 +249,15 @@ export function encounters({crowd,cats,s,msg,sound,range,player,stock,alarm}){
       const note=[0,4,7,11,9,7,4,2,0,2,4,7,4,2,0,-5][i%16]
       sound(392*2**(note/12),.8,.045)
       if(crowd[7].seat)sound(196*2**(note/12),.95,.05)
-      if(crowd[0].seat&&i%4===0)sound(1568,.84,.025)
       if(crowd[14].seat&&i%8===4)sound(1046,.3,.022)
       halos.material.opacity=.58+.1*(i%2)
     }
   }
   function end(){hide()}
   function resume(){
-    stage.visible=false
     for(const n of crowd){delete n.seat;n.root.position.y=0}
   }
-  return {tick,resume,hit,label,input,onSnowball,end,
+  return {tick,resume,hit,label,total:plan.length,input,onSnowball,end,
     snowTarget:()=>snowman.visible?snowman.position:null,
     recall:n=>remembered.get(n)?.again,
     get rehearsal(){return clock.current?.id==='singer'&&clock.current.stage===1},

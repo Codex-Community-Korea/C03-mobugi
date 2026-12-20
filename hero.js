@@ -1,5 +1,8 @@
 import {T,part,group} from './world.js'
 import {person} from './actors.js'
+import {muscleAmount} from './rules.js'
+import {addMuscleTarget} from './muscles.js'
+import {makeStage} from './stage.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The same pack is worn by the articulated and procedural versions.
@@ -24,25 +27,69 @@ function makePack(){
   return pack
 }
 
-export function makeHero(){
-  const hero=person('주인공',18,0,16)
+// The fallback body is assembled in metres with separate pivots for each limb.
+function fitBody({body,arms,legs,underwear}){
+  const mesh=body.children.find(o=>o.isMesh),geometry=mesh.geometry
+  const pos=geometry.attributes.position,positions=[]
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    const taper=T.MathUtils.smoothstep(y,.99,1.38)*(1-T.MathUtils.smoothstep(y,1.43,1.5))
+    positions.push(x*(1+.42*taper),y,z*(1+.32*taper))
+  }
+  addMuscleTarget(geometry,positions)
+  mesh.updateMorphTargets()
+  const shoulders=arms.map(arm=>arm.position.x)
+  const definition=group(body)
+  if(underwear){
+    const oval=new T.SphereGeometry(.5,16,12)
+    for(const s of [-1,1]){
+      part(definition,s*.132,1.31,.148,.299,.174,.144,0xf1b894,oval)
+      part(definition,s*.155,1.30,-.13,.247,.312,.168,0xf1b894,oval).rotation.z=-s*.43
+      for(let j=0;j<3;j++)part(definition,s*.058,1.03+j*.077,.142,.116,.087,.071,0xf1b894,oval)
+    }
+  }
+  return amount=>{
+    mesh.morphTargetInfluences[0]=amount
+    definition.visible=amount>.01
+    definition.scale.z=.57+.43*amount
+    for(let i=0;i<2;i++){
+      arms[i].position.x=shoulders[i]*(1+.48*amount)
+      arms[i].scale.set(1+.64*amount,1,1+.6*amount)
+      legs[i].scale.set(1+.19*amount,1,1+.29*amount)
+    }
+  }
+}
+
+export function makeHero(underwear=false){
+  const hero=person('주인공',18,0,16,underwear)
   const {root,body,arms,legs}=hero
   hero.isPlayer=true
   root.name='Player'
   root.rotation.y=hero.angle=Math.PI
   root.visible=false
-  const pack=makePack(),grip=group(root)
-  body.add(pack);pack.position.set(0,1.1,-.24)
-  let stride=0,crouch=0
+  const pack=underwear?null:makePack(),grip=group(root)
+  if(pack){body.add(pack);pack.position.set(0,1.1,-.24)}
+  let stride=0,crouch=0,muscle=0,fit=fitBody(hero)
   hero.grip=grip
-  hero.equipRig=joints=>{
+  const pose=makeStage(hero)
+  hero.equipRig=(joints,rig)=>{
+    const shapes=rig.children.filter(o=>o.morphTargetInfluences?.length)
+    const {LeftShoulder:left,RightShoulder:right}=joints
+    const xLeft=left.position.x,xRight=right.position.x
+    fit=amount=>{
+      for(const mesh of shapes)mesh.morphTargetInfluences[0]=amount
+      left.position.x=xLeft+8*amount
+      right.position.x=xRight-8*amount
+    }
+    if(!pack)return
     joints.Spine2.add(pack)
     pack.scale.setScalar(100)
     pack.position.set(0,-9,-18)
-    hero.joints=joints
   }
   const wrist=new T.Vector3()
-  hero.step=({dt,speed,jump,duck,attack,held})=>{
+  hero.step=({dt,speed,jump,duck,attack,held,aura,recoil})=>{
+    muscle=T.MathUtils.damp(muscle,muscleAmount(aura),5,dt)
+    fit(muscle)
     crouch=T.MathUtils.damp(crouch,Number(duck),15,dt)
     const airborne=Math.min(1,jump*3)
     const extension=Math.sin(attack*Math.PI)
@@ -51,7 +98,8 @@ export function makeHero(){
       hero.animate(dt,speed,false)
       const j=hero.joints
       j.Hips.position.y-=32*crouch
-      j.Spine.rotation.x+=.36*crouch
+      j.Spine.rotation.x+=.36*crouch-.35*recoil
+      j.Head.rotation.x-=.24*recoil
       for(const side of ['Left','Right']){
         j[side+'UpLeg'].rotation.x+=.87*crouch+.48*airborne
         j[side+'Leg'].rotation.x-=1.57*crouch+.76*airborne
@@ -71,11 +119,12 @@ export function makeHero(){
       wrist.set(0,-.62,0)
       arms[0].localToWorld(wrist)
     }
-    if(held){
+    pose()
+    if(!hero.animate)body.rotation.x-=.16*recoil
+    if(held&&!hero.act){
       root.worldToLocal(wrist)
       grip.position.copy(wrist)
       grip.position.x-=.10
-      grip.rotation.x=held.name==='바게트'?.65+extension:0
     }
     return crouch
   }

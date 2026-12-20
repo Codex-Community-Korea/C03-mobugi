@@ -1,12 +1,19 @@
+export const talkThreshold=30
+
+// Keep improving past the first few performances, without a hard cap on score.
+export function muscleAmount(aura){
+ const points=Math.max(0,aura)
+ return points/(points+150)
+}
+
 export const endings=[
- ['산타도 포기함','썰매를 세운 산타가 한숨을 쉰다.\n“너 때문에 올해 퇴근을 못 하고 있단다.”'],
- ['오늘은 우리가 산타','아까 선물을 받은 이웃들이 이불을 들고 찾아왔다.\n“오늘은 우리가 산타 할게요.”'],
- ['새로운 가족','이불 위에 익숙한 꼬리들이 보인다.\n올해는 혼자가 아니다.'],
- ['산타의 블랙리스트','쫓아오던 경찰이 핫초코를 건넨다.\n“이거 마시고 가요. 오늘 춥잖아요.”'],
+ ['광장의 추격전','자정 종이 울렸다. 뒤에서 발소리가 또 들린다.'],
+ ['광장의 근육왕','두 팔을 들어 올리자 광장 전체가 똑같은 포즈를 취했다.'],
+ ['오늘 밤의 주인공','누군가 앙코르를 외쳤다. 이번엔 내가 무대에 설 차례다.'],
+ ['주먹보다 인사','얼얼한 손을 펴고 지나가는 이웃에게 손을 흔들었다.'],
  ['크리스마스의 부자','주머니 속 동전들이 짤랑거린다.\n오늘은 조금 사치해도 괜찮겠지.'],
  ['고요한 밤','벤치에 앉아 한참 눈을 바라봤다.\n아무것도 하지 않은 하루도 충분히 좋은 하루일 수 있다.']
 ]
-export const level=heat=>Math.min(5,1+Math.ceil(heat/2))
-export function ending(s){
- return level(s.heat)===5?0:s.gifts>=2?1:s.cats>=2?2:s.hits>=3?3:s.cash>=2500?4:5
+export function ending(s,aura){
+ return aura<0?0:aura>=600?1:aura>=150?2:s.hits>=3?3:s.cash>=2500?4:5
 }

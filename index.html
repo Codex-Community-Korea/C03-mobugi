@@ -3,14 +3,29 @@
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#101636;color:ivory;font: bold 15px system-ui;overflow:hidden}canvas,section{position:fixed;inset:0}section{pointer-events:none}button{pointer-events:auto;background:#ba2639;color:white;border:0;border-radius:40px;font:inherit;padding:16px 30px;cursor:pointer;box-shadow:0 3px 0 #72172a}button:hover{background:#df394a}#menu{background:linear-gradient(90deg,#080f28d9,transparent 68%),linear-gradient(0deg,#0d122988,transparent 42%);display:flex;flex-direction:column;justify-content:center;align-items:start;padding:6vw;text-shadow:0 2px 8px #15152c66}
 small{color:#ffda90;letter-spacing:.22em;font: bold 12px system-ui;letter-spacing:.2em}h1{font:italic bold clamp(54px,8vw,145px)/.85 Georgia,serif;margin:3vh 0 2vh;letter-spacing:-.065em;color:#fff5dc}p{line-height:1.8;font-weight:500;white-space:pre-line}#guide{position:absolute;bottom:5%;font-size:13px;color:#e7e5ef}#menu button{margin-top:2vh;min-width:200px}
-#hud{text-shadow:0 1px 5px #111}header{display:flex;justify-content:space-between;padding:18px;align-items:start}header div,#hint,#toast{border-radius:15px;padding:10px 16px;background:#121832c9}#heat{color:#ffd687}#dot,#hint,#toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}#dot{border-radius:50%;border:1px solid #3339;width:7px;height:7px;background:white}#hint{top:62%;white-space:nowrap}#toast{top:20%;text-align:center}#flash{position:fixed;inset:0;box-shadow:inset 0 0 15vw #ff001d;opacity:0;transition:opacity .2s}
+#hud{text-shadow:0 1px 5px #111}header{display:flex;justify-content:space-between;padding:18px;align-items:start}header div,#hint,#toast{border-radius:15px;padding:10px 16px;background:#121832c9}#dot,#hint,#toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}#dot{border-radius:50%;border:1px solid #3339;width:7px;height:7px;background:white}#hint{top:62%;white-space:nowrap}#toast{top:20%;text-align:center}#flash{position:fixed;inset:0;box-shadow:inset 0 0 15vw #ff001d;opacity:0}
 [hidden],#hint:empty,#toast:empty,#touch{display:none!important}
 @media(pointer:coarse){#guide{display:none}#touch{display:flex!important;position:absolute;bottom:6%;right:4%;gap:10px;max-width:180px;flex-wrap:wrap;justify-content:end}#touch button,#stick{background:#121832ad;border:1px solid #fff6;padding:13px;box-shadow:none}#stick{pointer-events:auto;position:fixed;left:6%;bottom:9%;width:106px;height:106px;border-radius:100%;display:grid;place-items:center}#thumb{width:44px;height:44px;background:#fff9;border-radius:100%}header{padding:8px;font-size:12px}#hint{font-size:12px}#toast{width:max-content;max-width:90%}#menu{justify-content:end;padding-bottom:10vh}h1{font-size:min(14vw,15vh)}p{font-size:13px}}
 #again{background:#243155;box-shadow:none;padding:9px 15px;font-size:13px}#title.end{font:800 clamp(32px,5vw,80px) system-ui;letter-spacing:-.06em}#story{max-width:90vw}</style><link rel="stylesheet" href="/story.css"></head><body>
-<section id="hud" hidden><header><div id="clock"></div><div id="heat"></div></header>
+<section id="hud" hidden><header><div id="clock"></div><div id="aura">
+  <span>AURA<b id="auraValue">0</b></span>
+  <span>EYES ON YOU<b id="eyes">0명 ×0.5</b></span>
+  <span>HYPE<b id="hypeValue">0%</b><meter min="0" max="100" value="0" id="hype" aria-label="HYPE"></meter></span>
+  <span>TIME<b id="auraTime">4:00</b></span>
+  <output id="auraChange"></output>
+</div><div id="reaction"></div></header>
 <aside id="episode" hidden><span id="remaining"></span><span id="person"></span><div id="eventName"></div>
 <div id="request"></div><div id="beat" hidden><span id="pulse"></span></div></aside>
 <div id="waypoint" hidden></div><div id="dot"></div><div id="hint"></div><div id="toast"></div><div id="flash"></div>
+<div id="acts"><button data-key="KeyB"><kbd>B</kbd>구걸</button><button data-key="KeyJ"><kbd>J</kbd>재롱</button><button data-key="KeyK"><kbd>K</kbd>버스킹</button></div>
+<div id="onstage"><span id="playing"></span><div id="progress"></div></div>
 <div id="touch"><div id="stick"><div id="thumb"></div></div><button data-key="Space">점프</button><button data-key="KeyF">대화</button><button data-key="throw">던지기</button><button data-key="KeyE">사용</button><button data-key="hit">주먹</button><button data-key="Escape">Ⅱ</button></div></section>
-<section id="menu"><small id="tag">✦　12.24　·　SEOUL　·　21:00</small><h1 id="title">Homeless<br>Christmas</h1><p id="story">오늘 밤 잘 곳은 없고, 주머니엔 천 원뿐.<br>여섯 사람의 성탄 전야. 자정엔 트리 앞에서 만나.</p><button id="start">거리로 나가기　→</button><button id="again" hidden>처음부터 다시</button><div id="guide">WASD 이동　 Shift 달리기　 Space 점프　 E 줍기·사용　 F 대화　 좌클릭 공격　 우클릭 던지기　 Esc 일시정지</div></section>
+<section id="prologue" hidden>
+  <div id="caption"><small>✦　12.24　 ·　 SEOUL</small><h1>성탄 전야</h1></div>
+  <div id="choice"><button id="smash"><kbd>E</kbd>눈사람 부수기</button>
+    <div id="walking">손에 든 눈을 위로 드래그　 ·　 WASD 이동</div></div>
+  <div id="impact"></div>
+</section>
+<section id="blackout"></section>
+<section id="menu" hidden><small id="tag">✦　12.24　·　SEOUL　·　21:00</small><h1 id="title">Homeless<br>Christmas</h1><p id="story">아우라 30 미만이면 말을 건 상대가 주먹을 날립니다.<br>음수가 되면 가만히 있어도 쫓아옵니다.<br>재롱과 버스킹으로 아우라를 올려 근육을 키우세요.</p><button id="start">거리로 나가기　→</button><button id="again" hidden>처음부터 다시</button><div id="guide">WASD 이동　 Shift 달리기　 Space 점프　 E 줍기·사용　 F 대화　 좌클릭 공격　 우클릭 던지기　 Esc 일시정지</div></section>
 <script type="module" src="/main.js"></script></body></html>

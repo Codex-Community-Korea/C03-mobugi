@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-export function downtown({scene,city,group,part,sign,block,bulb,shadow,canvasTexture}){
+export function downtown({scene,city,cars,group,part,sign,block,bulb,shadow,canvasTexture}){
  const brick=canvasTexture(c=>{
    c.fillStyle='#6d6570';c.fillRect(0,0,512,512)
    for(let j=0;j<32;j++)for(let i=-1;i<13;i++){
@@ -72,10 +72,11 @@ export function downtown({scene,city,group,part,sign,block,bulb,shadow,canvasTex
  }
  const round=new RoundedBoxGeometry(1,1,1,2,.18),wheel=new T.CylinderGeometry(1,1,1,18)
  for(let [x,z,yaw,col] of [[7.2,12.5,-1.57,0x741e2a],[-8,14,1.57,0x11202d],[-12.8,-3,0,0x586572],[13.4,1,3.14,0x151e2b],[6,-13,1.57,0xb67224]]){
+   cars.push({x,z,yaw})
    let car=group(city);car.position.set(x,0,z);car.rotation.y=yaw
    let C=(...args)=>part(car,...args)
    shadow(scene,x,z,2.35)
-   for(let k of [-1.24,0,1.24])block(x+Math.sin(yaw)*k,z+Math.cos(yaw)*k,1.02)
+   for(let k of [-1.24,0,1.24])block(x+Math.sin(yaw)*k,z+Math.cos(yaw)*k,1.02,1.535)
    C(0,.64,0,1.89,.73,4.41,col,round)
    C(0,1.05,-.16,1.67,.88,2.67,0x0d1b27,round)
    C(0,1.48,-.2,1.61,.11,2.08,ice,round)

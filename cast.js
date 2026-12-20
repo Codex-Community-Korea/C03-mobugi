@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {streetHero} from './street-hero.js'
+import {fitClothes} from './muscles.js'
 import {part} from './world.js'
 
 // Optional local game assets. A fresh public checkout retains the procedural cast.
@@ -77,7 +79,8 @@ function install(n,{bones,pieces,clips,key}){
  const skeleton=new T.Skeleton(list)
  const santa=n.type.includes('산타')
  for(const [name,texture,geo] of pieces){
-   if(/Hair/.test(name)&&(santa||n.cop||n.i===3||n.i%2===0))continue
+   if(n.underwear&&!/Hair|Body/.test(name))continue
+   if(!n.underwear&&/Hair/.test(name)&&(santa||n.cop||n.i===3||n.i%2===0))continue
    const clothes=/Shirt|Hoody|Suit/.test(name)
    const tint=n.isPlayer?0x65cbc5:n.i===3?0xff6581:n.i===7?0xb9d8fd:n.cop?0x4888ef:[0x89b7ee,0xd69b6f,0x6baf9a,0xf3d7b8][n.i%4]
    const mat=new T.MeshStandardMaterial({...texture,roughness:.86,color:clothes?tint:0xffffff})
@@ -99,21 +102,32 @@ function install(n,{bones,pieces,clips,key}){
          diffuseColor.rgb=vec3(.91,.012,.025)*shade;`)
      }
    }
-   const mesh=new T.SkinnedMesh(geo,mat)
+   const fitted=n.isPlayer&&!n.underwear&&/Hoody|Pants/.test(name)
+   const mesh=new T.SkinnedMesh(fitted?fitClothes(geo,/Pants/.test(name)):geo,mat)
+   if(n.underwear&&/Body/.test(name)){
+     // Remove the ankle stubs inside the FBX sneakers, leaving the face and hands.
+     mesh.geometry=geo.clone()
+     mesh.geometry.setIndex(Array.from(geo.index.array).filter(i=>geo.attributes.position.getY(i)>120))
+   }
    mesh.name=name;mesh.bind(skeleton,new T.Matrix4())
    mesh.boundingSphere=new T.Sphere(new T.Vector3(0,90,0),160)
    rig.add(mesh)
  }
- uniform(joints,n,santa)
+ if(n.underwear)rig.add(streetHero(skeleton))
+ else uniform(joints,n,santa)
  rig.scale.setScalar(.01)
  rig.name=n.isPlayer?'Hero-'+key:'Mixamo-'+key
- if(n.isPlayer)n.equipRig(joints)
+ n.joints=joints
+ if(n.isPlayer)n.equipRig(joints,rig)
  const mixer=new T.AnimationMixer(rig)
  const actions={}
- for(const [name,clip] of Object.entries(clips))actions[name]=mixer.clipAction(clip)
+ for(const [name,clip] of Object.entries(clips)){
+   if(n.isPlayer||!['beg','dance','busk'].includes(name))actions[name]=mixer.clipAction(clip)
+ }
  // Mixer bindings can skip unchanged tracks. Restore the base pose before
  // layering procedural jump, crouch or sprint offsets again.
- const layered=['Spine','LeftUpLeg','RightUpLeg','LeftForeArm','RightForeArm','LeftLeg','RightLeg','LeftFoot','RightFoot']
+ const layered=['Spine','LeftUpLeg','RightUpLeg','LeftForeArm','RightForeArm','LeftLeg','RightLeg','LeftFoot','RightFoot',
+   'Head','Neck','LeftArm','RightArm',...(n.isPlayer?['LeftHand','RightHand']:[])]
    .map(name=>[joints[name],joints[name].quaternion.clone()])
  let hipsY=joints.Hips.position.y
  let state='',current,phase=n.i*.83
@@ -122,24 +136,38 @@ function install(n,{bones,pieces,clips,key}){
    const delta=n.angle-n.root.rotation.y
    const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
    n.root.rotation.y+=T.MathUtils.clamp(turn,-dt*(n.isPlayer?19:9),dt*(n.isPlayer?19:9))
-   const next=n.down>0?'fall':n.counter>0?'punch':flee&&n.mad>3.48&&n.mad<=4?'panic':speed>.1?'walk':'idle'
+   const motion=n.act?.type==='combo'&&!actions.combo?'punch':n.act?.type
+   const next=actions[motion]?motion:n.down>0?'fall':n.counter>0?'punch':flee&&n.mad>3.48&&n.mad<=4?'panic':
+     speed>2.5&&actions.run?'run':speed>.1?'walk':'idle'
    if(state!==next){
-     const blend=next==='fall'?.07:.17
+     const blend=next==='fall'||next==='combo'?.07:.17
      if(current)current.fadeOut(blend)
      current=actions[next].reset().play()
      if(state)current.fadeIn(blend)
      state=next
      if(state==='idle')current.time=(n.i*.67)%clips.idle.duration
      if(state==='walk')current.time=(phase/(Math.PI*2))%1*clips.walk.duration
+     if(state==='run')current.time=(n.i*.13)%clips.run.duration
    }
-   current.paused=state==='fall'
+   current.paused=state==='fall'||state===motion
+   if(state===motion){
+     const {elapsed,duration}=n.act
+     // The Praying take ends on the ground. Reverse its descent to stand up.
+     current.time=state==='beg' ? elapsed<1.2 ? .38+1.55*elapsed :
+       elapsed<duration-1.2 ? 2.24+(elapsed-1.2) : .38+1.55*(duration-elapsed)
+       : clips[state].duration*elapsed/duration
+   }
+   if(n.act)n.act.hasMotion=state===motion
    if(state==='fall'){
      const t=1.23-n.down
      current.time=1.04+Math.min(1,Math.max(0,Math.min(t/.57,n.down/.45)))*1.37
    }
    if(state==='walk')current.timeScale=Math.min(1.84,speed/1.24)
+   if(state==='run')current.timeScale=T.MathUtils.clamp(speed/4,.85,1.5)
    if(state==='punch'){
-     if(n.isPlayer){
+     if(n.act?.type==='combo'){
+       current.time=.48+((n.act.elapsed+.02)%.22)*4
+     }else if(n.isPlayer){
        current.paused=true
        current.time=.42+(1-n.counter*3)*.95
      }else{current.timeScale=2.5;n.counter-=dt}

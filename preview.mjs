@@ -3,7 +3,7 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 try{
 const page=await browser.newPage({viewport:{width:1024,height:640}})
 page.on('pageerror',e=>console.log(e));page.on('console',m=>{if(m.type()==='error')console.log(m.text())})
-await page.goto('http://127.0.0.1:5173/')
+await page.goto('http://127.0.0.1:5173/?classic')
 await page.waitForTimeout(900)
 await page.screenshot({path:'/tmp/'+process.argv[2]+'-menu.jpg',quality:93})
 await page.click('#start',{timeout:3000})
