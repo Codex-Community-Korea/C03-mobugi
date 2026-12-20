@@ -1,8 +1,10 @@
 import {T,cam,group,part} from './world.js'
+import {stitch} from './actors.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const {smoothstep,lerp}=T.MathUtils
 const oval=new T.SphereGeometry(1,20,14)
-const red=0xc32136,cream=0xffefd0
+const red=0xc32136,cream=0xffefd0,denim=0x293a55
 
 // Wrist points along local -Z. The sleeves run back to the bottom of the frame.
 function glove(parent,s){
@@ -32,8 +34,7 @@ export function buildTogether(set,child,snow,rustle){
   const hands=group(cam),mittens=[glove(hands,-1),glove(hands,1)]
   hands.name='First-person mittens'
   const parcel=group(set)
-  parcel.name='Shared snowball'
-  const snowball=part(parcel,0,0,0,.094,.096,.093,0xf0faff,new T.IcosahedronGeometry(1,2))
+  parcel.name='Snowman button'
   const button=part(parcel,0,0,0,.05,.032,.05,0x19192a,new T.CylinderGeometry(1,1,1,24))
   button.rotation.x=Math.PI/2
   const origin=new T.Vector3(),dest=new T.Vector3(),point=new T.Vector3()
@@ -48,41 +49,35 @@ export function buildTogether(set,child,snow,rustle){
       Math.abs(cam.position.x)<.78&&dir.z<-.79&&Math.abs(dir.y)<.54
     weight=T.MathUtils.damp(weight,close?1:0,10,dt)
     hands.visible=weight>.01
-    parcel.visible=close
-    if(!close){
+    const done=round===snow.buttons.length
+    parcel.visible=close&&!done
+    if(!close||done){
+      if(done)hands.visible=false
       hands.position.y=weight-1
       child.pose(elapsed,true,false)
       return
     }
     elapsed+=dt
-    if(elapsed>=cycle){elapsed-=cycle;round++;placed=false}
-    const index=round-1
-    const coal=index>=0&&index<snow.buttons.length
+    if(elapsed>=cycle){elapsed-=cycle;round++;placed=false;parcel.visible=false;return}
     const u=elapsed
     const take=smoothstep(u,.5,1.42),lift=smoothstep(u,1.77,2.68)
     const back=smoothstep(u,2.99,3.99)
     const offer=smoothstep(u,0,.46)-smoothstep(u,.97,1.89)
     child.offer(offer,offered)
-    snowball.visible=!coal;button.visible=coal
     // Carry in view space, but land on the actual snowman's surface in world space.
     carry.set(0,portrait?-.105:-.141,-.43)
     set.worldToLocal(cam.localToWorld(carry))
     origin.lerpVectors(offered,carry,take)
     origin.y+=.14*Math.sin(take*Math.PI)
-    if(coal)dest.copy(snow.buttons[index].position).multiplyScalar(snow.figure.scale.x)
-    else{
-      const x=.17*Math.sin(round*2.4+.6)
-      dest.set(x,.67,Math.sqrt(.61**2-.18**2-x*x)).multiplyScalar(snow.figure.scale.x)
-    }
+    dest.copy(snow.buttons[round].position).multiplyScalar(snow.figure.scale.x)
     point.lerpVectors(origin,dest,lift)
     point.y+=.05*Math.sin(lift*Math.PI)
     parcel.position.copy(point)
-    parcel.scale.setScalar(smoothstep(u,0,.32)*(coal?1:1-.75*smoothstep(u,2.51,2.87)))
+    parcel.scale.setScalar(smoothstep(u,0,.32))
     if(u>=2.68&&!placed){
       placed=true
-      if(coal)snow.buttons[index].visible=true
-      else snow.pack(dest)
-      rustle(.25,.31,coal?850:2600)
+      snow.buttons[round].visible=true
+      rustle(.25,.31,850)
     }
     parcel.visible=!placed
     cam.worldToLocal(set.localToWorld(point))
@@ -90,7 +85,7 @@ export function buildTogether(set,child,snow,rustle){
     const reach=smoothstep(u,.16,.83)*(1-back)
     hands.position.y=(weight-1)*.6
     for(const [i,hand] of mittens.entries()){
-      const s=i?1:-1,grip=(coal?.081:.123)+.009*Math.sin(u*16)
+      const s=i?1:-1,grip=.081+.009*Math.sin(u*16)
       hand.position.set(lerp(s*rest,point.x+s*grip,reach),
         lerp(-.308,point.y-.027,reach),lerp(-.39,point.z+.049,reach))
       hand.rotation.set(-.46+.20*lift,.34*s+.24*offer,-s*.51,'YXZ')
@@ -99,8 +94,9 @@ export function buildTogether(set,child,snow,rustle){
   }
   return {
     update,
+    get done(){return round===snow.buttons.length},
     hide(){hands.removeFromParent();parcel.visible=false},
-    // Drag the snow in the mittens up to the snowman to finish a stroke early.
+    // Drag up to attach the button early.
     canGrab(x,y){
       if(!parcel.visible||elapsed<.85||elapsed>2.68)return false
       const p=parcel.getWorldPosition(new T.Vector3()).project(cam)
@@ -114,18 +110,69 @@ export function buildTogether(set,child,snow,rustle){
   }
 }
 
+// The toe points down -Z. The trouser pivots inside the fleece collar.
+const anklePivot=new T.Vector3(0,.155,.055)
+function winterBoot(leg){
+  const boot=group(leg)
+  boot.name='Winter boot'
+  const round=new RoundedBoxGeometry(1,1,1,2,.36)
+  const rubber=0x221e27,leather=0x994521,trim=0x653022
+  const patch=(x,y,z,w,h,d,color)=>part(boot,x,y,z,w,h,d,color,round)
+  patch(0,-.035,-.064,.197,.045,.393,rubber)
+  patch(0,-.011,-.064,.198,.019,.394,0xe0a35b)
+  for(let i=-3;i<=3;i++){
+    patch(0,-.056,-.064+i*.05,.196-.006*i*i,.018,.034,rubber)
+  }
+  patch(0,.039,-.04,.183,.095,.33,leather)
+  patch(0,.038,-.182,.19,.112,.145,trim)
+  for(let i=-5;i<=5;i++){
+    const seam=part(boot,.013*i,.094-.00022*i*i,-.175+.00027*i*i,.009,.003,.003,0xe9b67a)
+    seam.rotation.z=-i*.045
+  }
+  patch(0,.074,.026,.17,.154,.194,leather)
+  patch(0,.129,.052,.185,.054,.162,trim)
+  part(boot,...anklePivot,1,.9,1,cream,new T.TorusGeometry(.079,.02,10,32)).rotation.x=-Math.PI/2
+  part(boot,...anklePivot,.067,.06,.062,denim,oval)
+  part(boot,-.085,.078,-.005,.014,.025,.041,red)
+  for(const z of [-.011,.001])part(boot,-.092,.078,z,.003,.015,.005,cream)
+
+  // Follow the slope of the instep so the laces always sit above the tongue.
+  const instep=group(boot)
+  instep.position.set(0,.113,-.081)
+  instep.rotation.x=-.41
+  const eyelet=new T.CylinderGeometry(1,1,1,14)
+  const rows=4
+  part(instep,0,0,0,.114,.029,.202,0x51271e,round)
+  for(const side of [-1,1]){
+    part(instep,side*.059,-.015,0,.054,.065,.175,leather,round)
+    for(let i=0;i<rows;i++){
+      const x=side*.052,z=-.062+i*.038
+      part(instep,x,.02,z,.013,.008,.013,0xf9b84d,eyelet)
+      part(instep,x,.025,z,.008,.003,.008,trim,eyelet)
+      if(i===rows-1)continue
+      const path=new T.CatmullRomCurve3([
+        new T.Vector3(x,.024,z),new T.Vector3(0,.032+side*.006,z+.019),new T.Vector3(-x,.024,z+.038)
+      ])
+      part(instep,0,0,0,1,1,1,cream,new T.TubeGeometry(path,8,.0065,8))
+    }
+  }
+  // Bake the slope into the pieces so the whole boot draws as one mesh.
+  for(const piece of [...instep.children])boot.attach(piece)
+  instep.removeFromParent()
+  stitch(boot)
+  return boot
+}
+
 // Strike targets are camera-local projections of the head and torso, at the actual approach angle.
 export function firstPersonStrike(){
-  const arm=group(cam),leg=group(cam),boot=group(leg)
+  const arm=group(cam),leg=group(cam),boot=winterBoot(leg)
   arm.name='Right hook';leg.name='Kick'
   const fist=glove(arm,1)
-  const trouser=part(leg,0,0,0,.122,.124,1,0x263448,oval)
-  const brown=0x6b3724
-  part(boot,0,.035,-.061,.108,.098,.195,brown,oval)
-  part(boot,0,-.025,-.058,.112,.046,.204,0x231a20,oval)
-  part(boot,0,.111,.028,.103,.138,.116,brown,oval)
-  for(let i=0;i<4;i++)part(boot,0,.127+i*.014,-.128+i*.031,.131,.012,.014,cream)
-  const up=new T.Vector3(0,0,1),hip=new T.Vector3(.16,-.76,.04)
+  const trouser=part(leg,0,0,0,1,1,1,denim,new T.LatheGeometry([
+    [.061,0],[.065,.06],[.074,.078],[.076,.112],[.071,.121],[.085,.14],[.087,.164],
+    [.081,.18],[.094,.27],[.109,.49],[.121,1]
+  ].map(([r,y])=>new T.Vector2(r,y)),28))
+  const right=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),hip=new T.Vector3(.16,-.76,.04)
   const p=new T.Vector3()
   arm.visible=leg.visible=false
   function swing(t,range){
@@ -141,14 +188,18 @@ export function firstPersonStrike(){
     leg.visible=true
     const wind=smoothstep(t,0,.32),extension=smoothstep(t,.31,.54)-smoothstep(t,.59,.93)
     p.set(0,.72-1.20,-range+.38)
-    p.applyAxisAngle(new T.Vector3(1,0,0),-cam.rotation.x)
+    p.applyAxisAngle(right,-cam.rotation.x)
     boot.position.set(lerp(.24,.026,extension),lerp(-.76+.48*wind,p.y,extension),lerp(-.43,p.z+.18,extension))
-    boot.rotation.set(.36+extension*.46,.15,-.18)
-    const ankle=p.copy(boot.position).add(new T.Vector3(0,.045,.045))
-    trouser.position.lerpVectors(hip,ankle,.5)
-    trouser.scale.z=hip.distanceTo(ankle)*.64
-    trouser.quaternion.setFromUnitVectors(up,ankle.sub(hip).normalize())
+    boot.rotation.set(.91+extension*.4,.5,-.34-.11*extension)
+    const ankle=trouser.position.copy(anklePivot).applyQuaternion(boot.quaternion).add(boot.position)
+    trouser.scale.y=hip.distanceTo(ankle)
+    trouser.quaternion.setFromUnitVectors(up,p.subVectors(hip,ankle).normalize())
     leg.position.y=-smoothstep(t,.69,.97)*.69
   }
-  return {swing,kick,remove(){arm.removeFromParent();leg.removeFromParent()}}
+  function remove(){
+    arm.removeFromParent()
+    leg.removeFromParent()
+    leg.traverse(o=>o.geometry?.dispose())
+  }
+  return {swing,kick,remove}
 }

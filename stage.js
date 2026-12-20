@@ -41,9 +41,9 @@ function aim(root,bone,end,target,weight){
 }
 
 export function makeStage(hero){
-  const {root,body,arms,legs,grip}=hero
-  const instrument=guitar(root)
-  const notes=Array.from({length:4},(_,i)=>{
+  const {root,body,arms,legs}=hero
+  const instrument=hero.isPlayer?null:guitar(root)
+  const notes=hero.isPlayer?[]:Array.from({length:4},(_,i)=>{
     const note=group(root),color=i%2?0xffcc60:0xfff5d5
     part(note,0,0,0,.045,.031,.015,color,new T.SphereGeometry(1,12,6),true)
     part(note,.035,.076,0,.014,.15,.012,color,undefined,true)
@@ -63,8 +63,7 @@ export function makeStage(hero){
   const local=bone=>root.worldToLocal(bone.getWorldPosition(new T.Vector3()))
   return ()=>{
     const a=hero.act,j=hero.joints
-    grip.visible=!a
-    instrument.visible=a?.type==='busk'
+    if(instrument)instrument.visible=a?.type==='busk'
     for(const note of notes)note.visible=instrument.visible
     kneeling.visible=false
     if(!j){

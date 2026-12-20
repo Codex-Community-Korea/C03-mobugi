@@ -1,8 +1,11 @@
 import {T,part,group} from './world.js'
 import {person} from './actors.js'
-import {muscleAmount} from './rules.js'
+import {muscleAmount,maxAura} from './rules.js'
+import {wardrobe} from './wardrobe.js'
+import {rainbowBody} from './rainbow.js'
 import {addMuscleTarget} from './muscles.js'
 import {makeStage} from './stage.js'
+import {getUp,tumble} from './knockdown.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // The same pack is worn by the articulated and procedural versions.
@@ -67,11 +70,12 @@ export function makeHero(underwear=false){
   root.name='Player'
   root.rotation.y=hero.angle=Math.PI
   root.visible=false
-  const pack=underwear?null:makePack(),grip=group(root)
+  const pack=underwear?null:makePack(),rainbow=rainbowBody()
   if(pack){body.add(pack);pack.position.set(0,1.1,-.24)}
   let stride=0,crouch=0,muscle=0,fit=fitBody(hero)
-  hero.grip=grip
   const pose=makeStage(hero)
+  let dress=wardrobe(hero,pack)
+  rainbow.dress(body)
   hero.equipRig=(joints,rig)=>{
     const shapes=rig.children.filter(o=>o.morphTargetInfluences?.length)
     const {LeftShoulder:left,RightShoulder:right}=joints
@@ -81,18 +85,37 @@ export function makeHero(underwear=false){
       left.position.x=xLeft+8*amount
       right.position.x=xRight-8*amount
     }
-    if(!pack)return
-    joints.Spine2.add(pack)
-    pack.scale.setScalar(100)
-    pack.position.set(0,-9,-18)
+    dress=wardrobe(hero,pack,rig)
+    rainbow.dress(rig)
+    if(pack){
+      joints.Spine2.add(pack)
+      pack.scale.setScalar(100)
+      pack.position.set(0,-9,-18)
+    }
   }
-  const wrist=new T.Vector3()
-  hero.step=({dt,speed,jump,duck,attack,held,aura,recoil})=>{
+  hero.step=({dt,speed,jump,duck,attack,aura,recoil})=>{
+    dress(aura,dt,speed)
+    rainbow.update(!hero.delivering&&(!hero.outfit||hero.outfit==='auto')&&aura>=maxAura,dt,root.position.y)
     muscle=T.MathUtils.damp(muscle,muscleAmount(aura),5,dt)
     fit(muscle)
-    crouch=T.MathUtils.damp(crouch,Number(duck),15,dt)
+    crouch=hero.fall?0:T.MathUtils.damp(crouch,Number(duck),15,dt)
+    if(hero.fall){
+      hero.counter=0
+      pose()
+      if(hero.animate){
+        hero.animate(dt,0,false)
+        getUp(hero.joints,hero.fall)
+      }else{
+        root.rotation.y=hero.angle
+        body.scale.y=1
+        tumble(hero,hero.fall)
+      }
+      return 0
+    }
     const airborne=Math.min(1,jump*3)
     const extension=Math.sin(attack*Math.PI)
+    // Close the last gap visually while keeping the player's collision position fixed.
+    hero.lunge=hero.duelPunch?Math.max(0,hero.duelPunch-.86)*extension**2:0
     if(hero.animate){
       hero.counter=attack>0?attack/3:0
       hero.animate(dt,speed,false)
@@ -105,27 +128,20 @@ export function makeHero(underwear=false){
         j[side+'Leg'].rotation.x-=1.57*crouch+.76*airborne
         j[side+'Foot'].rotation.x+=.70*crouch
       }
-      j.RightHand.getWorldPosition(wrist)
     }else{
       root.rotation.y=hero.angle
       stride+=dt*speed*2.65
       const step=speed?Math.sin(stride)*.48:0
       body.scale.y=1-crouch*.28
+      body.position.z=hero.lunge
       body.position.y=Math.abs(step)*.09
       for(let i=0;i<2;i++){
         legs[i].rotation.x=(i?step:-step)-airborne*.38
         arms[i].rotation.x=i?-step:step-1.38*extension
       }
-      wrist.set(0,-.62,0)
-      arms[0].localToWorld(wrist)
     }
     pose()
     if(!hero.animate)body.rotation.x-=.16*recoil
-    if(held&&!hero.act){
-      root.worldToLocal(wrist)
-      grip.position.copy(wrist)
-      grip.position.x-=.10
-    }
     return crouch
   }
   return hero

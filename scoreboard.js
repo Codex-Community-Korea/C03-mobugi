@@ -1,35 +1,48 @@
-import {situation} from './aura.js'
-import {talkThreshold} from './rules.js'
+import {maxAura} from './rules.js'
 
-const $=id=>document.getElementById(id)
-const fmt=n=>Number(n.toFixed(2)).toLocaleString('en-US')
-function write(id,text){
-  const el=$(id)
-  if(el.textContent!==text)el.textContent=text
+const bar=document.getElementById('aura')
+const value=document.getElementById('auraValue')
+const fill=document.getElementById('auraFill')
+bar.setAttribute('aria-valuemax',maxAura)
+document.getElementById('auraMax').textContent=maxAura
+
+export function renderAura(score){
+  // Keep the visible number consistent with the threshold for safe conversations.
+  const points=Math.floor(score)
+  const label=(points>0?'+':'')+points
+  if(value.textContent===label)return
+  value.textContent=label
+  bar.setAttribute('aria-valuenow',Math.max(0,points))
+  bar.setAttribute('aria-valuetext',label+' / '+maxAura)
+  bar.classList.toggle('loss',points<0)
+  bar.classList.toggle('full',points>=maxAura)
+  fill.style.width=Math.max(0,points)/maxAura*100+'%'
 }
-export function renderAura(aura,state,remaining){
-  const seconds=Math.max(0,Math.ceil(remaining)),hype=Math.round(aura.hype*100)
-  write('auraTime',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'))
-  // Rounding 29.9 up to 30 would make a dangerous conversation look safe.
-  write('auraValue',Math.floor(aura.score).toLocaleString())
-  const hostile=aura.score<0,risky=aura.score<talkThreshold
-  $('reaction').classList.toggle('hostile',hostile)
-  $('reaction').classList.toggle('risky',risky)
-  write('reaction',hostile?'행인 추격 중':risky?'대화 위험 · '+talkThreshold+'점 미만':'대화 가능')
-  write('eyes',aura.watchers+'명  ×'+fmt(aura.multiplier))
-  write('hypeValue',hype+'%')
-  if($('hype').value!==hype)$('hype').value=hype
-  const r=aura.recent
-  let detail=''
-  if(r){
-    const contexts=r.context.labels.join(' · ')
-    detail=r.label+'  '+(r.points>0?'+':'')+fmt(r.points)+'  ·  '+r.base+' × '+fmt(r.audience)+' × '+
-      fmt(r.context.multiplier)+' × '+Math.round(r.fresh*100)+'%'+(contexts?'  ·  '+contexts:'')
-  }else if(seconds){
-    const labels=situation(state).labels
-    if(aura.perSecond)labels.push('관심 유지  +'+fmt(aura.perSecond)+'/초')
-    detail=labels.join('  ·  ')
-  }
-  $('auraChange').classList.toggle('loss',r?.points<0)
-  write('auraChange',detail)
+
+export function scorePop(points){
+  if(!points)return
+  const pop=document.getElementById('scorePop')
+  pop.textContent='아우라 +'+points
+  for(const effect of pop.getAnimations())effect.cancel()
+  pop.animate(matchMedia('(prefers-reduced-motion:reduce)').matches?[{opacity:1},{opacity:0}]:[
+    {opacity:0,scale:.6,translate:'0 10px'},
+    {opacity:1,scale:1.13,offset:.13},
+    {opacity:1,scale:1,translate:'0 -6px',offset:.68},
+    {opacity:0,scale:1,translate:'0 -34px'}
+  ],{duration:1500,easing:'ease-out'})
+}
+
+export function renderHint(text){
+  const hint=document.getElementById('hint')
+  if(hint.dataset.prompt===text)return
+  hint.dataset.prompt=text
+  hint.replaceChildren(...(text?text.split('　').map(action=>{
+    const span=document.createElement('span')
+    if(/^[EFB] /.test(action)){
+      const key=document.createElement('kbd')
+      key.textContent=action[0]
+      span.append(key,action.slice(1))
+    }else span.textContent=action
+    return span
+  }):[]))
 }

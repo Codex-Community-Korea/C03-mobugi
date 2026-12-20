@@ -1,266 +1,430 @@
-import {T,scene,cam,group,part,halos} from './world.js'
-import {evening,eventClock} from './event-deck.js'
-import {stage as deck} from './platforms.js'
-import {people,concertLine} from './stories.js'
+import {T,cam,scene,renderer,lightTree,obstacles} from './world.js'
+import {createQuests} from './quests.js'
+import {volunteer,couple,singer,santa,ring,deliveries,chapters} from './stories.js'
+import {begRadius} from './performances.js'
+import {charityKettle} from './kettle.js'
+import {plaza} from './plaza.js'
+import {tipJar} from './economy.js'
+import {scorePop} from './scoreboard.js'
+import {clearView} from './aura.js'
+import {person} from './actors.js'
+import {wave} from './holiday.js'
 
 const $=id=>document.getElementById(id)
-const gold=0xffca54, night=0x1b2030
-const sphere=new T.SphereGeometry(1,16,12)
-function makeProps(){
-  const envelope=group()
-  part(envelope,0,0,0,.66,.37,.075,0xffedbd)
-  part(envelope,0,0,0,.14,.14,.083,0xe5323c).rotation.z=.78
-  const snowman=group()
-  for(const [y,r] of [[.46,.51],[1.07,.37],[1.56,.29]])part(snowman,0,y,0,r,r,r,0xfff7dd,sphere,true)
-  part(snowman,0,1.37,0,.34,.14,.34,0xc6363b,new T.CylinderGeometry(1,1,1,18))
-  part(snowman,0,1.84,0,.36,.06,.36,gold,new T.CylinderGeometry(1,1,1,18),true)
-  part(snowman,0,1.96,0,.22,.23,.22,gold,new T.CylinderGeometry(1,1,1,18),true)
-  for(const x of [-.1,.1])part(snowman,x,1.61,.263,.032,.032,.032,night,sphere)
-  part(snowman,0,1.54,.35,.062,.26,.062,0xfc6422,new T.ConeGeometry(1,1,12)).rotation.x=1.57
-  const tape=group()
-  part(tape,0,0,0,.38,.23,.045,night)
-  part(tape,0,.02,0,.33,.13,.055,0xff9c55)
-  for(const x of [-.08,.08])part(tape,x,.02,0,.035,.035,.035,night,sphere)
-  const stage=group()
-  part(stage,0,deck.height/2,0,deck.width,deck.height,deck.depth,0x432236)
-  part(stage,0,.216,.84,4.65,.046,.046,gold,undefined,true)
-  const light=new T.PointLight(0xffce99,16,6)
-  light.position.set(0,2.92,1.23);stage.add(light)
-  stage.position.set(deck.x,0,deck.z)
-  for(const x of [-1.8,1.8]){
-    part(stage,x,.54,0,.67,1.08,.52,night)
-    for(const [y,r] of [[.38,.25],[.84,.13]])part(stage,x,y,.27,r,r,.04,0x394158,sphere)
-  }
-  for(const x of [-.55,.55]){
-    part(stage,x,1.02,.15,.027,1.56,.027,night)
-    part(stage,x,1.8,.15,.07,.069,.15,0xb6ad99,sphere)
-  }
-  const lamps=[]
-  for(let j=0;j<15;j++)lamps.push(part(stage,(j-7)*.26,.31,.72,.058,.058,.058,j%2?gold:0xff5244,sphere,true))
-  for(const p of [tape,snowman,envelope])p.visible=false
-  return {tape,snowman,envelope,stage,lamps}
+const touch=matchMedia('(pointer:coarse)').matches
+const actionText=(key,text)=>touch?({F:'대화',E:'사용',B:'구걸'}[key]+' · '+text):key+' '+text
+const projection=new T.Vector3()
+function write(node,text){
+  if(node.textContent!==text)node.textContent=text
 }
+const calm=n=>!n.hunting&&n.down<=0&&!n.provoked&&n.mad<=0
+const price='₩'+tipJar.toLocaleString('ko-KR')
 
-export function encounters({crowd,s,msg,sound,range,player,score}){
-  const plan=evening('worker',['cop','neighbor'],'singer',2)
-  const clock=eventClock(plan,3,213)
-  const {tape,snowman,envelope,stage,lamps}=makeProps()
-  const projection=new T.Vector3()
-  const marker=$('waypoint'),panel=$('episode'),beat=$('beat')
-  const beacons=[[0,8],[-6,-2],[7,-3],[1,-9]]
-  const friendly=()=>clock.log.filter(e=>e.kind==='friend')
-  const remembered=new Map()
-  const actor=()=>crowd[people[clock.current.id].actor]
-  const near=p=>range(p)<2.65
-  let now=0,show=false,beatNumber=-1,tone=-1
-  const touch=matchMedia('(pointer:coarse)').matches
-  const use=touch?'사용':'E',talk=touch?'대화':'F'
-  function hide(){
-    panel.hidden=marker.hidden=beat.hidden=true
-    tape.visible=snowman.visible=envelope.visible=false
-    for(const n of crowd)n.storyWait=false
+export function encounters({crowd,s,msg,sound,range,aura,hero}){
+  const book=createQuests(aura),player=hero.p
+  const boss=crowd[santa],busker=crowd[singer],aid=crowd[volunteer.actor]
+  const lovers=couple.map(i=>crowd[i])
+  const {set,can,held,gift,child,pole,circle,music,switchLight}=plaza(hero,busker)
+  const spare=person('대장',16,0,0,true)
+  spare.root.visible=false
+  const marker=$('waypoint'),panel=$('episode'),tag=$('buskerTag')
+  const homes=crowd.map(n=>n.p.clone())
+  let mode='field',age=0,bell,now=0,reveal=30,photoUntil=0,lit=false
+  let closeup=false,approachYaw
+  let hp=3,enemyHP=5,stolen=false,failure='',nextBeat=0,cameraYaw
+  const arena=()=>mode==='fight'||mode==='gather'
+  const field=()=>mode==='field'
+  const quiet=()=>mode==='camera'||mode==='lighting'
+  const near=(p,r=2.55)=>range(p)<=r&&clearView(player,p,obstacles)
+  const helper=()=>field()&&book.current?.id==='aid'&&near(aid.p,begRadius)?aid:null
+  const treasure=()=>field()&&book.current&&!stolen&&near(can.position,1.49)
+  const discover=()=>book.current?.id==='aid'&&now<reveal
+  const delivery=()=>deliveries[book.progress]
+  const visitors=new Map([
+    [aid,{x:volunteer.x,z:volunteer.z,angle:0}],
+    [lovers[0],{x:-3.54,z:7,angle:Math.PI/2}],
+    [lovers[1],{x:-2.47,z:7,angle:-Math.PI/2}],
+    [boss,{...ring,angle:Math.PI}],
+    [busker,{x:0,z:4.4,angle:0}],
+    ...deliveries.map(d=>[crowd[d.actor],{x:d.x,z:d.z,angle:0}])
+  ])
+  function clearFight(n){
+    n.startled=n.mad=n.provoked=n.engaged=n.flinch=n.rest=n.down=n.counter=n.interest=0
+    n.hunting=n.chasing=n.duelist=n.attending=n.watching=false
+    n.act=n.seat=n.pursuit=null
+    n.v.set(0,0,0)
+    n.p.y=0
   }
-  function finish(kind,line,again,amount=0){
-    const {id}=clock.current,person=people[id]
-    const record={kind,again:again||person.again}
-    remembered.set(actor(),record)
-    clock.resolve(record)
-    hide()
-    s.cash+=amount
-    sound(kind==='friend'?660:190,.44,.08,kind==='friend'?990:80)
-    msg((line||person.success)+(amount?'　+'+amount+'원':''),3.6)
+  function restore(stay){
+    for(const n of crowd){
+      clearFight(n)
+      if(n!==stay)n.p.copy(homes[n.i])
+      const post=visitors.get(n)
+      n.post=post?{...post}:null
+      n.storyWait=!!post
+      if(post&&n!==stay){
+        n.p.set(post.x,0,post.z)
+        n.angle=n.root.rotation.y=post.angle
+      }
+    }
+  }
+  function enter(value){
+    mode=value
+    age=0
+    $('hud').dataset.mode=mode
+    $('viewfinder').hidden=mode!=='camera'
+    $('duel').hidden=!arena()
+    circle.visible=arena()
+    held.visible=mode==='chase'
+    for(const n of lovers){
+      n.post.angle=mode==='camera'?-.42:n===lovers[0]?Math.PI/2:-Math.PI/2
+      n.post.z=mode==='camera'?(n===lovers[0]?7.15:6.85):7
+      if(mode==='camera')n.p.z=n.post.z
+    }
+    if(quiet()){
+      for(const fx of $('scorePop').getAnimations())fx.cancel()
+      cameraYaw=cam.rotation.y
+      if(mode==='camera'){
+        cam.rotation.set(-.09,-.41,0)
+        cam.position.set(-4.78,1.43,10.98)
+      }
+    }else if(cameraYaw!=null){
+      cam.rotation.y=cameraYaw
+      cameraYaw=null
+    }
+  }
+  function start(){
+    bell=charityKettle(visitors.get(aid),sound)
+    restore()
+    scene.add(set)
+    set.visible=true
+    enter('field')
+  }
+  function reset(){
+    book.reset()
+    restore()
+    lit=false
+    failure=''
+    lightTree(0)
+    reveal=0
+    enter('field')
+    scene.add(set)
+    set.visible=true
+    hero.delivering=false
+    boss.strip?.(false)
+    boss.body.visible=!boss.animate
+    spare.root.visible=false
+    $('snapshot').hidden=true
   }
   function focus(){
-    const e=clock.current
-    if(!e.stage)return actor().p
-    switch(e.id){
-      case 'worker':return envelope.position
-      case 'cop':return snowman.position
-      case 'neighbor':return tape.position
-      default:return actor().p
+    switch(book.current?.id){
+      case 'aid':return aid.p
+      case 'photo':return lovers[0].p
+      case 'tree':return pole.position
+      case 'duel':return boss.p
+      case 'gifts':return crowd[delivery().actor].p
+      case 'child':return child.root.position
     }
   }
-  function begin(){
-    const e=clock.current
-    e.stage=1;e.progress=0;e.started=now
-    const n=actor()
-    if(e.id==='worker'){
-      envelope.visible=true
-      envelope.position.set(Math.random()<.5?-3.5:3.5,.6,12.2)
-    }
-    if(e.id==='neighbor'){
-      tape.position.set(-3.5,.58,17.6)
-      tape.visible=true
-    }
-    if(e.id==='cop'){
-      e.targets=beacons.map(([x,z])=>({x,z})).sort((a,b)=>range(a)-range(b))
-      snowman.visible=true
-      snowman.position.set(e.targets[0].x,0,e.targets[0].z)
-    }
-    if(e.id==='singer')n.storyWait=true
-    sound(580,.19,.07,870)
-    msg(e.id==='singer'&&remembered.get(crowd[7])?.kind==='friend'?'“설마 저분… 엄마가 맨날 듣던 그분이에요?”':people[e.id].goal,2.6)
-  }
-  function label(speaker){
-    const e=clock.current
-    if(!e||!near(focus()))return ''
-    if(!e.stage)return speaker===actor()?talk+'  '+people[e.id].ask:''
-    switch(e.id){
-      case 'worker':return use+'  돌려주기　'+talk+'  1,500원 챙기기'
-      case 'neighbor':return use+'  테이프 줍기'
-      case 'singer':return use+'  박수'
-      default:return ''
+  function prompt(){
+    if(mode==='camera')return ['KeyE','shutter','사진 찍기']
+    if(!field()||!book.current)return
+    const p=focus()
+    if(book.action==='help'&&helper())return ['KeyB','help','도움 요청']
+    if(treasure())return ['KeyE','steal','돈통 들고 튀기']
+    if(!near(p))return
+    switch(book.action){
+      case 'ask':if(lovers.every(n=>calm(n)&&range(n.p,n.post)<.45))return ['KeyF','ask','사진 찍어주기'];break
+      case 'light':return ['KeyE','light','트리 점등']
+      case 'challenge':if(calm(boss))return ['KeyF','challenge','1대1 신청']
+      break
+      case 'sorry':return ['KeyF','sorry','아이에게 사과하기']
+      case 'invite':return ['KeyF','invite','다시 눈사람 놀이 신청']
+      default:if(book.current.id==='gifts'&&calm(crowd[delivery().actor]))return ['KeyE',book.action,'선물 건네기']
     }
   }
-  // Only consume an input if the matching contextual action is on screen.
-  function input(code,speaker){
-    const e=clock.current
-    if(!label(speaker))return false
-    if(!e.stage){
-      if(code!=='KeyF')return false
-      begin();return true
+  function advance(action){
+    const q=book.current
+    const result=book.interact(action)
+    if(result==='complete'){
+      scorePop(q.reward)
+      sound(660,.44,.08,990)
+      hero.delivering=book.current?.id==='gifts'
+      if(q.line)msg(q.line,3.3)
     }
-    if(e.id==='worker'){
-      if(code==='KeyF'){
-        score('theft')
-        finish('theft','지갑 속 사진 한 장이 눈 위에 떨어졌다.','“그 봉투… 어디서 났어요?”',1500)
-      }else{score('return');finish('friend',null,null,300)}
+    return result
+  }
+  function photograph(){
+    cam.updateMatrixWorld()
+    for(const n of lovers)for(const y of [.08,1.97]){
+      projection.set(n.p.x,y,n.p.z).project(cam)
+      if(Math.abs(projection.x)>.84||Math.abs(projection.y)>.84||projection.z>1)
+        return msg('둘 다 나오도록 화면을 드래그하세요.')
+    }
+    renderer.render(scene,cam)
+    $('snapshot').querySelector('img').src=renderer.domElement.toDataURL('image/jpeg',.9)
+    $('snapshot').hidden=false
+    photoUntil=now+2.1
+    sound(860,.12,.06,230)
+    advance('shutter')
+    enter('field')
+    showAll()
+  }
+  function gather(){
+    restore()
+    hp=3;enemyHP=5
+    player.set(0,0,ring.z+1.5)
+    // Start diagonally across the ring so neither fighter hides the other.
+    cam.rotation.y=Math.min(1.1,cam.aspect*1.38)
+    boss.p.set(0,0,ring.z-.9)
+    boss.angle=boss.root.rotation.y=0
+    hero.angle=hero.root.rotation.y=Math.PI
+    const spectators=crowd.filter(n=>n!==boss)
+    spectators.forEach((n,i)=>{
+      const a=(i+.5)*Math.PI*2/spectators.length
+      const x=Math.sin(a),z=Math.cos(a)
+      n.p.set(x*5.5,0,ring.z+z*5.5)
+      n.seat={x:4.05*x,z:ring.z+4.05*z,angle:Math.atan2(-x,-z)}
+    })
+    enter('gather')
+    msg('산타 대장　“이기면 옷은 네 거다!”',2.2)
+  }
+  function steal(){
+    enter('chase')
+    busker.chasing=true
+    busker.startled=.62
+    busker.act=null
+    msg('“내 돈통! 거기 서요!”',1.7)
+    sound(740,.38,.13,120)
+  }
+  function input(code){
+    if(mode==='camera'&&code==='KeyF'){
+      book.cancelPhoto()
+      enter('field')
+      showAll()
       return true
     }
-    if(e.id==='neighbor'&&code==='KeyE'){
-      score('return')
-      finish('friend');return true
-    }
-    if(e.id==='singer'&&code==='KeyE'){
-      const count=(now-e.started)/1.25
-      if(Math.abs(count%1-.5)<.21&&beatNumber!==Math.floor(count)){
-        score('clap');beatNumber=Math.floor(count);e.progress++;sound(590+120*e.progress,.21,.08)
-        if(e.progress===3)finish('friend')
-      }else sound(140,.07,.04)
-      return true
-    }
-    return false
-  }
-  function hit(n){
-    if(clock.current&&n===actor()){
-      finish('hurt',people[clock.current.id].hurt,'“또 왔어요? 이번엔 얘기로 해요.”')
-    }else if(remembered.has(n)){
-      remembered.set(n,{kind:'hurt',again:'“아까는 고마웠는데… 왜 그래요?”'})
-    }
-  }
-  function onSnowball(a){
-    const e=clock.current
-    if(!snowman.visible||!a.thrown||range(a.p,snowman.position)>.72||a.p.y>2.14||a.p.y<0)return false
-    sound(950,.29,.07,270)
-    if(++e.progress===2){
-      finish('friend')
+    const event=prompt()
+    if(!event||event[0]!==code||code==='KeyB')return false
+    const action=event[1]
+    if(action==='steal')steal()
+    else if(action==='ask'){
+      advance(action)
+      enter('camera')
+      msg('')
+      for(const n of lovers)n.angle=n.root.rotation.y=-.42
+      camera()
+    }else if(action==='shutter')photograph()
+    else if(action==='light'){
+      enter('lighting')
+      msg('')
+    }else if(action==='challenge'){
+      advance(action)
+      gather()
+    }else if(action==='sorry'){
+      advance(action)
+      hero.angle=Math.atan2(-player.x,child.root.position.z-player.z)
+      msg('“아까 눈사람 부숴서 미안해.”\n아이　“……그럼 내 눈사람은?”',5)
+    }else if(action==='invite'){
+      advance(action)
+      msg('“우리 다시 눈사람 놀이 할까?”\n“이번엔 내가 눈사람 할게.”',3)
     }else{
-      const next=e.targets[1]
-      snowman.position.set(next.x,0,next.z)
-      msg('“오, 잘하는데요? 한 번 더!”')
+      const who=delivery()
+      crowd[who.actor].engaged=2
+      if(advance(action)==='step'){
+        msg(who.name+'　“고마워요, 산타!”')
+        sound(590,.23,.06,930)
+      }
     }
     return true
   }
-  function point(p,height){
-    projection.set(p.x,height,p.z).project(cam)
-    const dx=p.x-cam.position.x,dz=p.z-cam.position.z
-    const angle=Math.atan2(-dx,-dz)-cam.rotation.y
-    const behind=projection.z>1||projection.z< -1
-    const off=behind||Math.abs(projection.x)>.9
-    const side=-Math.sin(angle)>=0?1:-1
-    const x=off?side*.84:projection.x,y=off?0:T.MathUtils.clamp(projection.y,-.48,.53)
-    marker.style.left=(50+45*x)+'%'
-    marker.style.top=(50-48*y)+'%'
-    marker.textContent=(off?(side===1?'▶ ':'◀ '):'◆ ')+Math.round(range(p))+'m'
-    marker.hidden=near(p)&&!off
+  function strike(){
+    if(mode!=='fight')return
+    boss.hitSide=enemyHP%2?1:-1
+    if(--enemyHP>0)return
+    restore(boss)
+    boss.down=1.23
+    boss.v.set(-2.4*Math.sin(boss.angle),2.1,-2.4*Math.cos(boss.angle))
+    boss.strip?.(true)
+    advance('win')
+    enter('field')
+    showAll()
   }
-  function tick(time){
-    now=time
-    if(clock.advance(time)){
-      hide()
-      if(clock.current){
-        sound(784,.36,.05)
-        const e=clock.current
-        $('person').textContent=people[e.id].who
-        $('eventName').textContent=people[e.id].title
-      }
-    }
-    const e=clock.current
-    if(!e)return concert(time)
-    const data=people[e.id],p=focus(),n=actor()
-    n.storyWait=e.id==='singer'&&!!e.stage
-    if(n.storyWait&&range(n.p)<7)n.angle=Math.atan2(player.x-n.p.x,player.z-n.p.z)
-    panel.hidden=false
-    $('remaining').textContent=Math.ceil(e.until-time)+'초'
-    let line=e.stage?data.goal:'“'+data.intro+'”'
-    if(e.stage){
-      if(e.id==='worker'){
-        envelope.rotation.y=Math.atan2(cam.position.x-p.x,cam.position.z-p.z)
-        envelope.position.y=.61+Math.sin(time*3)*.11
-      }
-      if(e.id==='cop'){
-        snowman.rotation.y=Math.atan2(cam.position.x-p.x,cam.position.z-p.z)
-        line=(touch?'던지기':'빈손 우클릭')+' · 눈사람 맞히기 '+e.progress+'/2'
-      }
-      if(e.id==='neighbor'){
-        tape.position.y=.58+Math.sin(time*3)*.06
-        tape.rotation.y=Math.atan2(cam.position.x-p.x,cam.position.z-p.z)
-      }
-      if(e.id==='singer'){
-        beat.hidden=false
-        const f=((time-e.started)/1.25)%1
-        $('pulse').style.left=f*100+'%'
-        line=data.goal+' '+e.progress+'/3'
-      }
-    }
-    $('request').textContent=line
-    point(focus(),e.stage&&e.id==='worker'?1.13:e.stage&&e.id==='neighbor'?1.35:2.38)
+  function hit(){
+    if(mode==='fight'&&--hp===0)failure='산타에게 패배했다'
   }
-  function concert(time){
-    if(time<213||time>=240)return
-    if(!show){
-      stage.visible=show=true
-      const friends=friendly()
-      const duet=friends.some(e=>e.id==='neighbor')
-      const band=[crowd[3],...(duet?[crowd[7]]:[]),...friends.filter(e=>!['neighbor','singer'].includes(e.id)).map(e=>crowd[people[e.id].actor])]
-      let guest=0
-      for(const n of band){
-        if(n.i===3||n.i===7){
-          n.seat={x:n.i===3?-.55:.55,z:4.19,performer:true}
-        }else{
-          const side=guest%2===0?-1:1
-          n.seat={x:side*(2.74+Math.floor(guest/2)*.97),z:6.6+Math.floor(guest/2)*.52}
-          guest++
+  function showAll(){
+    hero.root.visible=true
+    for(const n of crowd)n.root.visible=true
+  }
+  function camera(inviting=false){
+    // Frame the apology from the side, keeping the child's face clear of the player.
+    const seeingChild=field()&&(inviting||book.action==='invite'&&near(child.root.position,2.8))
+    if(seeingChild){
+      if(!closeup)approachYaw=cam.rotation.y
+      const p=child.root.position
+      const dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1
+      const offset=(cam.aspect<.8?4.85:3.3)/d
+      cam.position.set(p.x+dx*.73+dz*offset,1.52,p.z+dz*.73-dx*offset)
+      cam.lookAt(p.x+dx*.5,.94,p.z+dz*.5)
+      for(const n of crowd)n.root.visible=clearView(p,cam.position,[{x:n.p.x,z:n.p.z,r:.94}])
+      closeup=true
+    }else if(closeup){
+      cam.rotation.y=approachYaw
+      showAll()
+      closeup=false
+    }
+    if(!quiet()&&!arena())return
+    if(quiet()){
+      hero.root.visible=false
+      for(const n of crowd)n.root.visible=mode==='camera'&&lovers.includes(n)
+      if(mode==='camera'){
+        for(const n of lovers){
+          n.angle=n.root.rotation.y=Math.atan2(cam.position.x-n.p.x,cam.position.z-n.p.z)
+          if(n.animate)n.animate(0,0,false)
+          wave(n,now)
         }
       }
-      $('person').textContent='중앙 트리 앞'
-      $('eventName').textContent=duet?'20년 만의 듀엣':'수아의 첫 무대'
-      $('request').textContent=friends.length?friends.map(e=>people[e.id].credit).join(' · '):'“관객 한 명만 있어도 노래할게요.”'
-      msg('마이크가 켜졌다. “하나, 둘… 들리세요?”',3)
-    }
-    panel.hidden=false
-    $('remaining').textContent=Math.ceil(240-time)+'초'
-    if(range(stage.position)>6)point(stage.position,2.8)
-    else marker.hidden=true
-    const i=Math.floor((time-213)/.45)
-    lamps.forEach((lamp,j)=>lamp.scale.setScalar(.07+.03*Math.cos(j+i)))
-    if(i!==tone&&time<236){
-      tone=i
-      const note=[0,4,7,11,9,7,4,2,0,2,4,7,4,2,0,-5][i%16]
-      sound(392*2**(note/12),.8,.045)
-      if(crowd[7].seat)sound(196*2**(note/12),.95,.05)
-      if(crowd[14].seat&&i%8===4)sound(1046,.3,.022)
-      halos.material.opacity=.58+.1*(i%2)
+      if(mode==='lighting'){
+        cam.position.set(0,3.1,cam.aspect<.8?15:12)
+        cam.lookAt(0,5.1,0)
+      }
+    }else{
+      // Keep the front rank out of the third-person camera boom.
+      for(const n of crowd)if(n.seat)n.root.visible=clearView(player,cam.position,[{x:n.p.x,z:n.p.z,r:.76}])
     }
   }
-  function end(){hide()}
-  function resume(){
-    for(const n of crowd){delete n.seat;n.root.position.y=0}
+  function point(el,p,height,waypoint){
+    projection.set(p.x,height,p.z).project(cam)
+    const off=projection.z>1||projection.z<0||Math.abs(projection.x)>.9
+    if(!waypoint&&off){el.hidden=true;return}
+    const side=(p.x-cam.position.x)*Math.cos(cam.rotation.y)-(p.z-cam.position.z)*Math.sin(cam.rotation.y)
+    el.style.left=(off?(side>0?90:10):50+45*projection.x)+'%'
+    el.style.top=(off?50:50-48*T.MathUtils.clamp(projection.y,-.48,.49))+'%'
+    el.classList.toggle('offscreen',off)
+    write(el,waypoint?(off?(side>0?'▶ ':'◀ '):'◆ ')+Math.round(range(p))+'m':'♪ '+price)
+    el.hidden=false
   }
-  return {tick,resume,hit,label,total:plan.length,input,onSnowball,end,
-    snowTarget:()=>snowman.visible?snowman.position:null,
-    recall:n=>remembered.get(n)?.again,
-    get rehearsal(){return clock.current?.id==='singer'&&clock.current.stage===1},
-    summary:()=>concertLine(clock.log),
-    count:()=>friendly().length}
+  function hud(){
+    const q=book.current
+    const event=prompt()
+    tag.hidden=marker.hidden=true
+    const helping=!!helper()
+    write($('begLabel'),helping?'도움 요청':'구걸하기')
+    $('beg').classList.toggle('scarf',discover()&&!helping&&near(crowd[0].p,begRadius))
+    if(field()&&can.visible&&range(can.position)<4.8&&!hero.act&&q)point(tag,can.position,.8,false)
+    panel.hidden=!q||quiet()||discover()&&mode!=='chase'
+    if(panel.hidden)return
+    let {who,title,goal}=q
+    if(mode==='chase'){
+      who='거리 가수';title='돈통을 들고 튀어!'
+      goal='추격을 따돌리면 '+price+' 획득'
+    }else if(arena()){
+      goal=mode==='gather'?'주민들이 모이고 있어요.':'산타의 주먹을 피하고 다섯 번 맞히세요.'
+      $('myHP').value=hp
+      $('santaHP').value=enemyHP
+    }else if(q.id==='gifts'){
+      who='선물 배달　'+book.progress+' / '+deliveries.length
+      goal=delivery().name+'에게 선물을 건네세요.'
+    }else if(book.action==='invite')goal='아이에게 다시 눈사람 놀이를 제안하세요.'
+    write($('chapter'),mode==='chase'?'히든 이벤트':(book.index+1)+' / '+chapters.length)
+    write($('person'),who)
+    write($('eventName'),title)
+    write($('request'),goal)
+    if(field()&&(!event||event[1]==='steal'))point(marker,focus(),q.id==='child'?1.44:2.35,true)
+  }
+  function tick(time,dt,completed){
+    now=time
+    age+=dt
+    if(completed?.type==='help'&&completed.target===aid)advance('help')
+    if(!discover()&&book.current?.id==='aid'&&field()){
+      if(reveal>0&&time-dt<reveal)msg('딸랑, 딸랑… 빨간 자선냄비를 찾아보세요.')
+      bell(time,range(aid.p))
+    }
+    if(now>=photoUntil)$('snapshot').hidden=true
+    if(mode==='lighting'){
+      lightTree(Math.min(1,age/1.65))
+      if(age>=2.6){
+        lit=true
+        advance('light')
+        enter('field')
+        showAll()
+      }
+    }else if(mode==='gather'&&age>=2.3){
+      boss.duelist=true
+      enter('fight')
+      sound(860,.54,.09,1160)
+    }else if(mode==='chase'){
+      const caught=busker.down<=0&&near(busker.p,.98)&&player.y<.82
+      if(age>1.05&&caught)failure='마을의 쓰레기'
+      else if(age>=7.5){
+        clearFight(busker)
+        s.cash+=tipJar
+        stolen=true
+        enter('field')
+        msg('따돌렸다!　+'+price,3)
+        sound(690,.32,.08,1320)
+      }
+    }
+    const playing=field()&&calm(busker)&&!busker.engaged&&range(busker.p,busker.post)<.35
+    if(playing){
+      busker.p.y=.255
+      if(busker.act?.type!=='busk')busker.act={type:'busk',duration:4.8}
+      busker.act.elapsed=time%4.8
+      if(range(busker.p)<7&&time>nextBeat){
+        nextBeat=time+.4
+        const hz=[330,392,494,392,440,494,523,392][Math.floor(time/.4)%8]
+        sound(hz,.39,.034*(1-range(busker.p)/7),hz,true)
+      }
+    }else if(busker.act?.type==='busk')busker.act=null
+    if(!playing&&busker.down<=0)busker.p.y=0
+    music()
+    can.visible=!stolen&&field()
+    gift.visible=book.current?.id==='gifts'&&field()
+    if(gift.visible){
+      const p=focus()
+      gift.position.set(p.x,2.48+.065*Math.sin(now*4),p.z)
+      gift.rotation.y=now*1.6
+    }
+    pole.visible=!arena()&&!quiet()
+    switchLight.material.color.setHex(lit?0x76ff8e:0xffc252)
+    child.root.visible=book.current?.id==='child'||!book.current
+    if(child.root.visible){
+      child.root.rotation.y=Math.atan2(player.x,player.z-child.root.position.z)
+      child.pose(time,false,false)
+    }
+    if(book.index>=4){
+      boss.strip?.(true)
+      if(!boss.animate){
+        boss.body.visible=false
+        spare.root.visible=!quiet()
+        spare.root.position.copy(boss.p)
+        spare.root.rotation.y=boss.angle
+        spare.body.rotation.copy(boss.body.rotation)
+      }
+    }
+  }
+  function hide(){
+    closeup=false
+    set.removeFromParent()
+    held.visible=spare.root.visible=false
+    if(busker.act?.type==='busk')busker.act=null
+    music()
+  }
+  return {start,tick,hud,helper,input,reset,hide,showAll,camera,
+    resume(){scene.add(set)},
+    label(){
+      const event=prompt()
+      return event?actionText(event[0].slice(-1),event[2]):''
+    },
+    get mode(){return mode},get locked(){return quiet()||mode==='gather'},
+    get failure(){return failure},get discovering(){return discover()},
+    get opponent(){return mode==='fight'?boss:null},
+    get current(){return book.current},get complete(){return !book.current},
+    strike,hit,
+    confine(){
+      if(!arena())return
+      const d=range(ring)
+      if(d>3.12){player.x*=3.12/d;player.z=ring.z+(player.z-ring.z)*3.12/d}
+    }}
 }

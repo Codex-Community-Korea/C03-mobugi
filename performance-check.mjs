@@ -6,6 +6,10 @@ try{
   const errors=[]
   page.on('pageerror',e=>{console.log(e);errors.push(e)})
   page.on('console',m=>{if(m.type()==='warning')console.log(m.text().slice(0,120))})
+  await page.route(/\/game\.js(\?.*)?$/,async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,body:await response.text()+'\nwindow.gameState=s'})
+  })
   await page.goto('http://127.0.0.1:5173/?classic')
   await page.evaluate(async()=>{
     const {scene}=await import(performance.getEntriesByType('resource').find(r=>r.name.includes('/world.js')).name)
@@ -14,13 +18,15 @@ try{
   await page.waitForFunction(()=>player.getObjectByName('Hero-david'))
   await page.click('#start')
   await page.evaluate(()=>player.position.set(-.6,0,12.65))
-  const cash=async()=>Number((await page.locator('#clock').innerText()).split('₩')[1].replaceAll(',',''))
+  const cash=()=>page.evaluate(()=>gameState.cash)
   const halfway=()=>page.waitForFunction(()=>document.querySelector('.performing')&&parseFloat(document.querySelector('#progress').style.width)>38)
-  for(const key of ['b','k','j']){
+  await page.keyboard.press('k')
+  assert(!await page.isVisible('#onstage'))
+  for(const key of ['b','b','j']){
     await page.keyboard.press(key)
     await halfway()
     console.log(await page.locator('#playing').innerText(),await cash())
-    assert.equal(await page.evaluate(()=>player.getObjectByName('Acoustic guitar').visible),key==='k')
+    assert(await page.evaluate(()=>!player.getObjectByName('Acoustic guitar')))
     if(key==='b'){
       assert.equal(await cash(),1000)
       assert(await page.evaluate(()=>player.getObjectByName('Hips').position.y<60))
@@ -28,16 +34,10 @@ try{
     await page.screenshot({path:'/tmp/show-'+key+'.jpg',quality:93})
     await page.waitForSelector('#hud:not(.performing)')
     console.log(await page.locator('#toast').innerText())
-    assert(await cash()>1000)
-    if(key==='b'){
-      // Begging can turn the crowd hostile. Recover before starting the next act.
-      await page.keyboard.press('Space')
-      await page.waitForFunction(()=>player.position.y>0)
-      await page.waitForFunction(()=>player.position.y===0&&!document.querySelector('#reaction').classList.contains('hostile'))
-    }
   }
+  assert(await cash()>1000)
   const before=await cash()
-  await page.keyboard.press('k')
+  await page.keyboard.press('j')
   await halfway()
   await page.keyboard.down('w')
   await page.waitForSelector('#hud:not(.performing)')
@@ -55,7 +55,7 @@ try{
   await mobile.waitForFunction(()=>!!window.mobileHero)
   await mobile.tap('#start')
   await mobile.evaluate(()=>mobileHero.p.set(-.6,0,12.65))
-  for(const key of ['B','J','K']){
+  for(const key of ['B','J']){
     await mobile.tap('[data-key=Key'+key+']')
     await mobile.waitForFunction(()=>document.querySelector('.performing')&&parseFloat(document.querySelector('#progress').style.width)>38)
     await mobile.screenshot({path:'/tmp/show-mobile-'+key+'.jpg'})

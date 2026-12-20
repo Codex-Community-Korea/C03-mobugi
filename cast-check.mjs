@@ -11,12 +11,12 @@ const count=await page.evaluate(async()=>{
  let count=0
  for(let i=0;i<180;i++){
   count=0;scene.traverse(n=>{if(n.name.startsWith("Mixamo-"))count++})
-  if(count===17&&player.getObjectByName('Hero-david'))break
+  if(count===34&&player.getObjectByName('Hero-david'))break
   await new Promise(requestAnimationFrame)
  }
  return count
 })
-assert.equal(count,17)
+assert.equal(count,34)
 await page.click('#start')
 await page.evaluate(()=>{player.position.set(-.6,0,12.65);cam.rotation.set(-.22,0,0)})
 await page.waitForTimeout(240)
@@ -25,6 +25,6 @@ await shot('near')
 await page.mouse.down();await page.mouse.up()
 await page.evaluate(()=>cam.rotation.x=-.44)
 await page.waitForTimeout(660);await shot('fall')
-await page.waitForTimeout(900);await shot('flee')
+await page.waitForTimeout(900);await shot('counter')
 console.log(await page.locator('body').innerText())
 }finally{await browser.close()}

@@ -1,3 +1,4 @@
+import {market} from './holiday.js'
 import { street } from './street.js'
 import { downtown } from './architecture.js'
 import * as T from 'three'
@@ -23,15 +24,22 @@ export function part(parent,x,y,z,w,h,d,color,geo=cube,lit=false){
 }
 const city=group(),box=(...args)=>part(city,...args),gold=0xffcb62,white=0xe6efff,wood=0x673934,red=0xb51e35,green=0x125049
 export const obstacles=[],cars=[]
-function block(x,z,r,height){obstacles.push({x,z,r,height})}
+function block(x,z,r,height,cameraHeight=height){obstacles.push({x,z,r,height,cameraHeight})}
 function canvasTexture(draw,w=128,h=w){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'))
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return map
 }
 const glow=canvasTexture(c=>{let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'white');g.addColorStop(.19,'#ffffff88');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(0,0,128,128)})
-const lights=[],colors=[]
-function bulb(x,y,z,col=gold,r=.075){
- box(x,y,z,r,r,r,col,ball,true)
+const lights=[],colors=[],treeLights=[],treeColors=[]
+// Clip overhead wires between the player and camera, including their glow.
+const strands=group(city),wireCut=new T.Plane(new T.Vector3(0,1,0),100)
+renderer.localClippingEnabled=true
+export function clearWires(player){
+ cam.getWorldDirection(wireCut.normal)
+ wireCut.constant=-wireCut.normal.dot(player)+.3
+}
+function bulb(x,y,z,col=gold,r=.075,parent=city){
+ part(parent,x,y,z,r,r,r,col,ball,true)
  lights.push(x,y,z);colors.push(...new T.Color(col).toArray())
 }
 export function shadow(parent,x,z,r){
@@ -50,9 +58,10 @@ for(let x of [-5,5]){
  const lamp=new T.PointLight(0xffbc7b,46,10)
  lamp.position.set(x,3.6,12);scene.add(lamp)
 }
+const treeLamps=group()
 function pine(x,z,h,main=false){
  let k=h/10
- block(x,z,main?2.65:k*2.5);shadow(scene,x,z,k*4)
+ block(x,z,main?2.65:k*2.5,undefined,h*1.15);shadow(scene,x,z,k*4)
  box(x,h*.1,z,k,h*.2,k,wood)
  for(let j=0;j<5;j++){
  let y=1+j*1.36,r=3.3-j*.5
@@ -71,12 +80,15 @@ function pine(x,z,h,main=false){
  let y=1.14+i*.0161,a=i*.124,level=Math.min(4,Math.floor((y-1)/1.36)),r=(3.3-level*.5)*(1-(y-1-level*1.36)/3.6)+.53
  let X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r
  if(i%7===0)box(X,y,Z,.19,.22,.19,i%2?red:gold,ball)
- else bulb(X,y,Z,i%9===0?0xff3726:0xffdf87,.063)
+ else {
+   treeLights.push(X,y,Z)
+   treeColors.push(...new T.Color(i%9===0?0xff3726:0xffdf87).toArray())
+ }
  }
  let shape=new T.Shape()
  for(let i=0;i<10;i++){let a=i*Math.PI/5,r=i%2?.39:.93;shape[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}
  shape.closePath()
- box(x,10.35,z,1,1,1,0xffe099,new T.ExtrudeGeometry(shape,{depth:.15,bevelEnabled:false}),true)
+ part(treeLamps,x,10.35,z,1,1,1,0xffe099,new T.ExtrudeGeometry(shape,{depth:.15,bevelEnabled:false}),true)
 
 }
 pine(0,0,10,true)
@@ -84,8 +96,9 @@ for(let i of [-1,1])for(let j of [-1,1]){
  pine(i*16,j*15,6);pine(i*13,j*17,4);pine(i*17,j*11,5)
 }
 downtown({scene,city,cars,group,part,sign,block,bulb,shadow,canvasTexture})
+market({city,part,group,sign,block,bulb})
 for(let x of [-5,5])for(let z of [-14,-5,5,14]){
- block(x,z,.26);box(x,1.9,z,.14,3.8,.14,0x20253b);box(x,.4,z,.36,.8,.36,0x24354a)
+ block(x,z,.26,undefined,4.75);box(x,1.9,z,.14,3.8,.14,0x20253b);box(x,.4,z,.36,.8,.36,0x24354a)
  box(x,3.9,z,.52,.78,.52,0xffdc85,cube,true);box(x,4.5,z,.55,.45,.55,0x252841,cone)
  bulb(x,3.9,z)
  box(x,2.93,z,.48,.65,.48,green,ball);box(x,2.85,z,.57,.2,.57,red)
@@ -94,8 +107,8 @@ function strand(x,z,X,Z,y,sag){
  let n=Math.ceil(Math.hypot(X-x,Z-z)*3),last
  for(let i=0;i<=n;i++){
  let t=i/n,v=new T.Vector3(x+(X-x)*t,y-sag*4*t*(1-t),z+(Z-z)*t)
- if(last){let m=last.clone().lerp(v,.5);box(...m.toArray(),.024,.024,last.distanceTo(v),wood).lookAt(v)}
- if(i%2===0)bulb(v.x,v.y-.09,v.z,i%6?0xffe5a2:0xff795a,.084)
+ if(last){let m=last.clone().lerp(v,.5);part(strands,...m.toArray(),.024,.024,last.distanceTo(v),wood).lookAt(v)}
+ if(i%2===0)bulb(v.x,v.y-.09,v.z,i%6?0xffe5a2:0xff795a,.084,strands)
  last=v
  }}
 for(let i of [-1,1]){
@@ -115,11 +128,12 @@ for(let x of [-5,5])for(let z of [-14,-5,5,14]){
 city.updateMatrixWorld()
 const batches=new Map()
 city.traverse(m=>{if(!m.isMesh||m.material.transparent)return
- let id=m.geometry.uuid+m.material.type+(m.material.map?.uuid||"")
+ let id=m.geometry.uuid+m.material.type+(m.material.map?.uuid||"")+(m.parent===strands?"wire":"")
  if(!batches.has(id))batches.set(id,[])
  batches.get(id).push(m)})
 for(let ms of batches.values()){
  let mat=ms[0].material.clone();mat.color.set(0xffffff)
+ if(ms[0].parent===strands)mat.clippingPlanes=[wireCut]
  let mesh=new T.InstancedMesh(ms[0].geometry,mat,ms.length)
  ms.forEach((m,i)=>{mesh.setMatrixAt(i,m.matrixWorld);mesh.setColorAt(i,m.material.color);m.removeFromParent()})
  scene.add(mesh)
@@ -128,7 +142,27 @@ function points(pos,opts){
  let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  let p=new T.Points(geo,new T.PointsMaterial({transparent:true,depthWrite:false,...opts}));scene.add(p);return p
 }
+// Draw the tree separately so turning it on leaves street lights untouched.
+const treeGlow=points(treeLights,{size:1.07,map:glow,vertexColors:true,blending:T.AdditiveBlending,opacity:.5})
+treeGlow.geometry.setAttribute('color',new T.Float32BufferAttribute(treeColors,3))
+const bulbs=new T.InstancedMesh(ball,new T.MeshBasicMaterial(),treeLights.length/3)
+for(let i=0;i<treeLights.length;i+=3){
+ const m=new T.Matrix4().makeScale(.066,.066,.066)
+ m.setPosition(...treeLights.slice(i,i+3))
+ bulbs.setMatrixAt(i/3,m)
+ bulbs.setColorAt(i/3,new T.Color().fromArray(treeColors,i))
+}
+scene.add(bulbs)
+export function lightTree(fraction){
+ const count=Math.floor(treeLights.length/3*fraction)
+ bulbs.count=count
+ treeGlow.geometry.setDrawRange(0,count)
+ treeLamps.visible=fraction>=1
+ plazaLight.intensity=24+40*fraction
+}
+lightTree(0)
 export const halos=points(lights,{size:1.24,map:glow,vertexColors:true,blending:T.AdditiveBlending,opacity:.54})
+halos.material.clippingPlanes=[wireCut]
 halos.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
 const snow=points(Array.from({length:10500},(_,i)=>i%3===1?Math.random()*22:Math.random()*46-23),{size:.095,map:glow})
 export function weather(dt,t){

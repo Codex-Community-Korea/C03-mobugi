@@ -41,6 +41,28 @@ function uniform(joints,n,santa){
    part(head,0,25.5,4,3.35,3.35,3.35,white,sphere)
    part(joints.Neck,0,1,1,14,5.5,14,0xbe2132,sphere)
    part(joints.Neck,9,-10,-12,6,24,2.6,0xba1f2f).rotation.z=.24
+ }else if(n.type==='여자친구'){
+   const hair=0x3a1f28,pink=0xf77ba2
+   part(head,0,9,3,10.6,13,10,0xffcfb2,sphere)
+   part(head,0,18,2,11.4,7.2,11,hair,sphere)
+   part(head,-3,16,11,7,3,2.6,hair,sphere).rotation.z=.29
+   part(head,5.5,16,10,5.3,3.3,2.6,hair,sphere).rotation.z=-.43
+   part(head,0,4.2,12.5,1.6,.46,.32,0xab3c46,sphere)
+   part(head,0,7.2,12.7,.63,.82,.62,0xf4ad91,sphere)
+   for(const side of [-1,1]){
+     part(head,side*3.78,9.2,12.4,.82,1.14,.48,0x321c29,sphere)
+     part(head,side*3.78-.14,9.6,12.8,.26,.31,.15,white,sphere)
+     part(head,side*4,11.8,12.1,1.73,.33,.4,hair,sphere).rotation.z=-side*.13
+     part(head,side*5.12,6.9,11.64,1.41,.73,.36,0xeb948c,sphere)
+   }
+   part(head,0,3,-4,11.2,20,7,hair,sphere)
+   for(const side of [-1,1]){
+     part(head,side*8.5,3,4,2.7,16,4,hair,sphere)
+     part(head,side*10,9,4,3.3,5.7,5.6,white,sphere)
+     part(head,side*12,9,4,2.1,4,4,pink,sphere)
+     part(head,side*3,22,-3,4,3,3,pink,sphere).rotation.z=-side*.42
+   }
+   part(joints.Neck,0,1,0,15,6,14,white,sphere)
  }else if(n.i===3){
    part(head,0,17,4,10.8,8,11.7,0xde324e,sphere)
    part(head,0,25,4,3.4,3.4,3.4,white,sphere)
@@ -57,10 +79,21 @@ function uniform(joints,n,santa){
    part(joints.Spine,0,0,0,18,7,14,0x221c20,new T.CylinderGeometry(.95,1,1,28))
    part(joints.Spine,0,0,14,8,6,1.5,0xe8ae3d)
    for(let side of ['Left','Right'])part(joints[side+'Hand'],0,0,0,6,4,5,white,sphere)
+ }else if(n.type==='구세군 봉사자'){
+   part(head,0,17,4,11,5,12,red,sphere)
+   part(head,0,14,12,10,.9,9,blue,sphere)
+   part(head,0,17,16,2,2,.6,0xffca4a,sphere)
+   part(joints.Neck,0,0,1,15,5,14,white,sphere)
  }else if(n.cop){
    part(head,0,17,4,11,6,12,blue,sphere)
    part(head,0,14,12,10,.9,9,0x11121d,sphere)
    part(head,0,17,16,2,2,.6,0xffca4a,sphere)
+ }else if(n.type==='성가대'||n.type==='연인'){
+   const wool=n.type==='성가대'?0x117252:n.i%2?red:0xffb643
+   part(head,0,17,4,11,9,12,wool,sphere)
+   part(head,0,14.5,4,11.3,3.1,12.3,white,new T.CylinderGeometry(1,1,1,20))
+   part(head,0,26,4,3.6,3.6,3.6,white,sphere)
+   part(joints.Neck,0,0,1,16,6,15,n.type==='성가대'?red:wool,sphere)
  }else if(n.i%2===0){
    part(head,0,17,4,10.8,8,11.7,n.i%4?0x472d25:0x212c38,sphere)
    part(joints.Neck,0,-.9,1,15,5,14,0x8d2020,sphere)
@@ -79,10 +112,9 @@ function install(n,{bones,pieces,clips,key}){
  const skeleton=new T.Skeleton(list)
  const santa=n.type.includes('산타')
  for(const [name,texture,geo] of pieces){
-   if(n.underwear&&!/Hair|Body/.test(name))continue
-   if(!n.underwear&&/Hair/.test(name)&&(santa||n.cop||n.i===3||n.i%2===0))continue
+   if(!n.underwear&&/Hair/.test(name)&&(n.type==='여자친구'||santa||n.cop||n.type==='연인'||n.type==='성가대'||n.i===3||n.i%2===0))continue
    const clothes=/Shirt|Hoody|Suit/.test(name)
-   const tint=n.isPlayer?0x65cbc5:n.i===3?0xff6581:n.i===7?0xb9d8fd:n.cop?0x4888ef:[0x89b7ee,0xd69b6f,0x6baf9a,0xf3d7b8][n.i%4]
+   const tint=n.type==='여자친구'?0xff7ea7:n.isPlayer?0x65cbc5:n.i===3?0xff6581:n.i===7?0xb9d8fd:n.cop?0x4888ef:[0x89b7ee,0xd69b6f,0x6baf9a,0xf3d7b8][n.i%4]
    const mat=new T.MeshStandardMaterial({...texture,roughness:.86,color:clothes?tint:0xffffff})
    if(/Body/.test(name)){
      mat.emissiveMap=texture.map
@@ -93,7 +125,7 @@ function install(n,{bones,pieces,clips,key}){
      mat.emissive.set(0x184244)
      mat.emissiveIntensity=.58
    }
-   if((santa||n.i===3)&&/Hoody/.test(name)){
+   if((santa||n.i===3||n.type==='구세군 봉사자')&&/Hoody/.test(name)){
      mat.color.set(0xffffff)
      mat.onBeforeCompile=shader=>{
        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -102,8 +134,24 @@ function install(n,{bones,pieces,clips,key}){
          diffuseColor.rgb=vec3(.91,.012,.025)*shade;`)
      }
    }
-   const fitted=n.isPlayer&&!n.underwear&&/Hoody|Pants/.test(name)
+   if(n.type==='여자친구'&&clothes){
+     mat.emissive.setHex(0xbc295c)
+     mat.emissiveIntensity=.53
+     mat.map=null
+   }
+   const fitted=n.isPlayer&&/Hoody|Pants/.test(name)
    const mesh=new T.SkinnedMesh(fitted?fitClothes(geo,/Pants/.test(name)):geo,mat)
+   if(n.type==='여자친구'&&/Body/.test(name)){
+     const keep=[]
+     for(let k=0;k<geo.index.count;k+=3){
+       const tri=geo.index.array.subarray(k,k+3)
+       if(tri.every(i=>geo.attributes.position.getY(i)<154))keep.push(...tri)
+     }
+     mesh.geometry=geo.clone()
+     mesh.geometry.setIndex(keep)
+     mat.map=mat.emissiveMap=null
+     mat.color.setHex(0xffcfb2)
+   }
    if(n.underwear&&/Body/.test(name)){
      // Remove the ankle stubs inside the FBX sneakers, leaving the face and hands.
      mesh.geometry=geo.clone()
@@ -114,33 +162,48 @@ function install(n,{bones,pieces,clips,key}){
    rig.add(mesh)
  }
  if(n.underwear)rig.add(streetHero(skeleton))
- else uniform(joints,n,santa)
+ else{
+   uniform(joints,n,santa)
+   if(n.type==='산타 대장'){
+     const spare=streetHero(skeleton)
+     const suit=rig.children.filter(m=>m.isMesh&&!/Body/.test(m.name))
+     rig.traverse(obj=>{if(obj.parent?.isBone&&obj.isMesh)suit.push(obj)})
+     rig.add(spare)
+     n.strip=lost=>{
+       spare.visible=lost
+       for(const item of suit)item.visible=!lost
+     }
+     n.strip(false)
+   }
+ }
  rig.scale.setScalar(.01)
- rig.name=n.isPlayer?'Hero-'+key:'Mixamo-'+key
+ rig.name=n.isPlayer?'Hero-'+key:n.type==='여자친구'?'Companion-'+key:'Mixamo-'+key
  n.joints=joints
  if(n.isPlayer)n.equipRig(joints,rig)
  const mixer=new T.AnimationMixer(rig)
  const actions={}
  for(const [name,clip] of Object.entries(clips)){
-   if(n.isPlayer||!['beg','dance','busk'].includes(name))actions[name]=mixer.clipAction(clip)
+   if(name==='busk'?n.i===3:name!=='beg'||n.isPlayer)actions[name]=mixer.clipAction(clip)
  }
  // Mixer bindings can skip unchanged tracks. Restore the base pose before
  // layering procedural jump, crouch or sprint offsets again.
  const layered=['Spine','LeftUpLeg','RightUpLeg','LeftForeArm','RightForeArm','LeftLeg','RightLeg','LeftFoot','RightFoot',
-   'Head','Neck','LeftArm','RightArm',...(n.isPlayer?['LeftHand','RightHand']:[])]
+   'Head','Neck','LeftArm','RightArm','LeftHand','RightHand',...(n.isPlayer?['Hips','Spine1']:[])]
    .map(name=>[joints[name],joints[name].quaternion.clone()])
  let hipsY=joints.Hips.position.y
  let state='',current,phase=n.i*.83
+ n.danceClip=!!actions.dance
  n.animate=(dt,speed,flee)=>{
    // Turn through the shortest arc, leaving collision and navigation independent.
    const delta=n.angle-n.root.rotation.y
    const turn=Math.atan2(Math.sin(delta),Math.cos(delta))
    n.root.rotation.y+=T.MathUtils.clamp(turn,-dt*(n.isPlayer?19:9),dt*(n.isPlayer?19:9))
    const motion=n.act?.type==='combo'&&!actions.combo?'punch':n.act?.type
-   const next=actions[motion]?motion:n.down>0?'fall':n.counter>0?'punch':flee&&n.mad>3.48&&n.mad<=4?'panic':
-     speed>2.5&&actions.run?'run':speed>.1?'walk':'idle'
+   const next=actions[motion]?motion:n.down>0||n.fall?.rise<.69?'fall':n.counter>0?'punch':flee&&n.mad>3.48&&n.mad<=4?'panic':
+     n.reaction==='dance'&&actions.dance?'dance':speed>2.5&&actions.run?'run':speed>.1?'walk':'idle'
    if(state!==next){
-     const blend=next==='fall'||next==='combo'?.07:.17
+     const fast=next==='fall'||next==='combo'||(next==='punch'&&n.duelPunch)
+     const blend=fast?.07:.17
      if(current)current.fadeOut(blend)
      current=actions[next].reset().play()
      if(state)current.fadeIn(blend)
@@ -148,6 +211,10 @@ function install(n,{bones,pieces,clips,key}){
      if(state==='idle')current.time=(n.i*.67)%clips.idle.duration
      if(state==='walk')current.time=(phase/(Math.PI*2))%1*clips.walk.duration
      if(state==='run')current.time=(n.i*.13)%clips.run.duration
+     if(state==='dance'&&!n.isPlayer){
+       current.time=(n.i%4)*clips.dance.duration/4
+       current.timeScale=clips.dance.duration/3.2
+     }
    }
    current.paused=state==='fall'||state===motion
    if(state===motion){
@@ -160,7 +227,7 @@ function install(n,{bones,pieces,clips,key}){
    if(n.act)n.act.hasMotion=state===motion
    if(state==='fall'){
      const t=1.23-n.down
-     current.time=1.04+Math.min(1,Math.max(0,Math.min(t/.57,n.down/.45)))*1.37
+     current.time=n.fall?.clip??(1.04+Math.min(1,Math.max(0,Math.min(t/.57,n.down/.45)))*1.37)
    }
    if(state==='walk')current.timeScale=Math.min(1.84,speed/1.24)
    if(state==='run')current.timeScale=T.MathUtils.clamp(speed/4,.85,1.5)
@@ -169,9 +236,11 @@ function install(n,{bones,pieces,clips,key}){
        current.time=.48+((n.act.elapsed+.02)%.22)*4
      }else if(n.isPlayer){
        current.paused=true
-       current.time=.42+(1-n.counter*3)*.95
+       const phase=1-n.counter*3
+       current.time=n.duelPunch ? .80+phase*.78 : .42+phase*.95
      }else{current.timeScale=2.5;n.counter-=dt}
    }
+   if(n.isPlayer)rig.position.z=state==='punch'?n.lunge:0
    for(const [bone,q] of layered)bone.quaternion.copy(q)
    joints.Hips.position.y=hipsY
    mixer.update(dt)
@@ -191,7 +260,7 @@ function install(n,{bones,pieces,clips,key}){
  n.animate(0,0,false)
  n.body.visible=false
  n.root.add(rig)
- n.root.scale.setScalar(n.isPlayer?1:santa?1.06:.965+n.i%4*.026)
+ n.root.scale.setScalar(n.type==='여자친구'?.92:n.isPlayer?1:santa?1.06:.965+n.i%4*.026)
 }
 export async function loadCast(crowd){
  if(!files['./local-cast/motion.bin'])return
@@ -199,7 +268,7 @@ export async function loadCast(crowd){
  await Promise.all(['david','brian','joe'].map(async key=>{
    const assets=await prepare(key,motions)
    for(const n of crowd){
-     const choice=n.isPlayer?'david':n.type.includes('산타')?'david':n.cop||n.type==='회사원'?'joe':n.i%2?'david':'brian'
+     const choice=n.isPlayer||n.type.includes('산타')||n.type==='구세군 봉사자'?'david':n.cop||n.type==='회사원'?'joe':n.i%2?'david':'brian'
      if(key===choice)install(n,assets)
    }
  }))

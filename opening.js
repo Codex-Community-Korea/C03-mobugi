@@ -2,16 +2,21 @@ import {smalltalk} from './smalltalk.js'
 import {T,cam,group} from './world.js'
 import {buildTogether,firstPersonStrike} from './building.js'
 import {snowman,toddler} from './snowman.js'
+import {snowPortrait} from './portrait.js'
 
 const {smoothstep,lerp,clamp}=T.MathUtils
 const $=id=>document.getElementById(id)
 const center=11.8
-// Positions around the snowman, then an ordered semicircle and a second rank at the camera.
+// Conversation clusters on both sides of the snowman, including the market guests.
 const places=[
   [-2.36,-.82],[2.35,-.77],[-1.26,-1.13],[1.23,-1.07],[-3.63,-.22],
   [-3.36,-1.47],[3.32,-1.42],[.53,-2.78],[2.86,.49],[-2.38,1.95],
   [-2.9,.63],[-2.07,-2.03],[2.02,-2.02],[3.8,-.20],[-.65,-2.68],
-  [2.41,1.83],[-.08,-3.77]
+  [2.41,1.83],[-.08,-3.77],
+  [-4.31,-2.5],[-3.33,-2.86],[3.33,-2.86],[4.31,-2.5],
+  [-1.95,-5.06],[-.82,-5.2],[-1.51,-5.98],
+  [-4.18,1.45],[-3.50,2.27],[1.18,-5.05],[2.23,-4.78],
+  [4.13,2.39],[3.38,2.98],[-2.27,3.42],[-1.21,3.76],[1.27,3.87],[2.26,3.64]
 ]
 // Keep both sides of the nearest conversations in a narrow portrait view.
 const portraitPlaces={0:[-1.52,-2.62],2:[-.94,-1.60],11:[-2.05,-1.34],
@@ -24,7 +29,7 @@ const turnTime=.25,holdTime=2,chargeTime=1.22,reach=1.8
 const angleDiff=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const rotation=new T.Quaternion(),target=new T.Quaternion()
 
-export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finish}){
+export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow,encore,defeat}){
   const set=group()
   set.position.z=center
   const snow=snowman(set),child=toddler(set),eye=new T.Vector3()
@@ -34,16 +39,23 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
   const fill=new T.PointLight(0xa9dfff,9,6)
   fill.position.set(2.2,2.87,1.84);set.add(fill)
   const bystanders=crowd.map((n,i)=>{
+    n.root.userData.bystander=true
     const [x,z]=(cam.aspect<.8&&portraitPlaces[i])||places[i]
     const home=n.p.clone(),angle=n.angle
+    if(encore||defeat){
+      n.down=n.mad=n.provoked=n.counter=0
+      n.act=n.reaction=null
+      n.body.rotation.set(0,0,0)
+      n.body.position.set(0,0,0)
+      n.animate?.(.3,0,false)
+    }
     n.p.set(x,0,z+center)
     const close=front.has(i)
     const a=formation[i],r=close?.745:1.54
-    return {n,home,angle,close,offset:new T.Vector3(Math.sin(a)*r,0,-Math.cos(a)*r)}
+    const offset=a==null?new T.Vector3():new T.Vector3(Math.sin(a)*r,0,-Math.cos(a)*r)
+    return {n,home,angle,close,offset}
   })
-  const hidden=items.map(item=>item.o)
-  for(const o of hidden)o.visible=false
-  const strike=firstPersonStrike()
+  const strike=encore||defeat?null:firstPersonStrike()
   eye.set(0,1.20,center+(cam.aspect<.8?1.72:1.56))
   cam.position.copy(eye);cam.rotation.set(-.11,0,0)
   function lens(fov){
@@ -54,6 +66,15 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
   const closeLens=()=>cam.aspect<.8?96:82
   lens(closeLens())
   const overlay=$('prologue'),black=$('blackout'),impact=$('impact')
+  let portrait
+  overlay.classList.toggle('encore',!!encore)
+  $('smash').hidden=false
+  $('snowVerb').textContent=encore?'눈사람 되기':'눈사람 부수기'
+  if(encore){
+    $('date').textContent='12월 25일'
+    $('openingTitle').textContent='크리스마스'
+    impact.style.background='#fffaf0'
+  }
   const chat=smalltalk(crowd,overlay,getAudio)
   overlay.hidden=false
   let phase='',elapsed=0,clock=0,step=0,beat=0,nextNote=0,hit=0,kick=0
@@ -63,15 +84,33 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
     phase=overlay.dataset.phase=name
     elapsed=0
   }
-  begin('explore')
+  if(defeat){
+    set.visible=false
+    chat.stop()
+    yaw=0
+    turnAround()
+    facePlayer(0,turnTime)
+    cam.rotation.set(-.145,0,0)
+    begin('stare')
+  }else begin('explore')
   function smash(){
     if(phase!=='explore'||distanceToSnow()>reach)return
-    begin('punch')
     building.hide()
     $('smash').blur()
     fromYaw=cam.rotation.y;fromPitch=cam.rotation.x
     yaw=Math.atan2(eye.x,eye.z-center)
     range=distanceToSnow()
+    if(encore){
+      chat.stop()
+      snow.figure.visible=false
+      child.pose(clock,false,false)
+      child.root.position.set(-.62,0,-.32)
+      turnAround()
+      begin('turn')
+      impact.style.opacity=1
+      return
+    }
+    begin('punch')
     sound(345,.25,.06,63)
   }
   function punch(dt){
@@ -105,7 +144,7 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
     if(t>=.95){strike.remove();begin('turn')}
   }
   function look(dx,dy){
-    if(phase!=='explore')return
+    if(phase!=='explore'||encore)return
     cam.rotation.y-=dx*.004
     cam.rotation.x=clamp(cam.rotation.x-dy*.004,-1.25,1.1)
   }
@@ -126,7 +165,7 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
     }
     const near=distanceToSnow()<=reach
     $('smash').hidden=!near
-    const hint=near?'손에 든 눈을 위로 드래그　 ·　 WASD 이동':'눈사람 가까이 다가가세요'
+    const hint=!near?'눈사람 가까이 다가가세요':building.done?'WASD 이동':'단추를 위로 드래그　 ·　 WASD 이동'
     if($('walking').textContent!==hint)$('walking').textContent=hint
     cam.position.copy(eye);cam.position.y+=.018*Math.sin(step)+.006*Math.sin(clock*2)
     lens(closeLens())
@@ -151,6 +190,15 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
   }
   function turnAround(){
     childYaw=child.root.rotation.y
+    // The outer rank closes in from all sides. Keep their angular order, even
+    // if the player has walked behind the snowman before striking it.
+    const outer=bystanders.slice(formation.length)
+    const side=b=>angleDiff(-yaw,Math.atan2(b.n.p.x-eye.x,eye.z-b.n.p.z))
+    outer.sort((a,b)=>side(a)-side(b))
+    outer.forEach((b,i)=>{
+      const a=((i+.5)/outer.length-.5)*2*Math.PI
+      b.offset.set(2.25*Math.sin(a),0,-2.25*Math.cos(a))
+    })
     for(const b of bystanders){
       const {n}=b
       b.yaw=n.root.rotation.y
@@ -185,8 +233,9 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
   }
   function stare(){
     const u=smoothstep(elapsed,0,turnTime)
+    if(encore)impact.style.opacity=1-u
     cam.position.y=lerp(eye.y,1.54,u)
-    cam.rotation.set(lerp(-.41,-.145,u),yaw,0)
+    cam.rotation.set(lerp(encore?-.11:-.41,-.145,u),yaw,0)
     lens(lerp(closeLens(),wide(),u))
     facePlayer(0,turnTime)
     if(u===1)begin('stare')
@@ -221,6 +270,8 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
   function impactAt(dt,times,heavy){
     if(hit<times.length&&elapsed>=times[hit]){
       kick=1;hit++
+      blow?.()
+      while(hit<times.length&&elapsed>=times[hit]){hit++;blow?.()}
       rustle(.11,.57,1320)
       sound(heavy?106:150+hit%3*45,heavy?.3:.19,.24,32);sound(502,.064,.08,66)
     }
@@ -286,34 +337,38 @@ export function opening({crowd,items,move,keys,stick,sound,rustle,getAudio,finis
       sound(85,.75,.16,28)
     }
   }
-  function restore(){
+  function restore(photo){
     for(const {n,home,angle} of bystanders){
+      delete n.root.userData.bystander
       n.p.copy(home);n.root.rotation.y=n.angle=angle
       n.counter=0;n.act=null;n.body.position.y=n.body.rotation.x=0
       n.animate?.(.23,0,false)
     }
     set.removeFromParent()
     set.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
-    for(const o of hidden)o.visible=true
     overlay.hidden=true;impact.style.opacity=0
     lens(66);cam.rotation.set(0,0,0)
-    finish()
+    finish(photo)
   }
   function tick(dt,frame){
     // A render hitch must not extend the silent stare. Physics still uses a capped step.
     elapsed+=['stare','beating','fall','stomp'].includes(phase)?frame:dt
     clock+=dt
-    if(phase==='explore'){explore(dt);build(dt);return}
+    if(portrait){portrait(dt);return}
+    if(phase==='explore'){if(!encore)explore(dt);build(dt);return}
     if(phase==='punch'){build(dt);punch(dt);return}
     if(phase==='kick'){build(dt);kickBody(dt);return}
     if(phase==='black'){
       if(elapsed>=.94)restore()
       return
     }
-    snow.fall(dt);snow.tumble(dt)
+    if(!encore&&!defeat){snow.fall(dt);snow.tumble(dt)}
     if(phase==='turn')stare()
     else if(phase==='stare'){
-      if(elapsed>=holdTime){begin('rush');sound(96,.75,.13,154)}
+      if(elapsed>=holdTime){
+        begin('rush');sound(96,.75,.13,154)
+        if(encore)portrait=snowPortrait({set,snow,child,hero:encore,bystanders,charge,sound,rustle,impact,begin,finish:restore})
+      }
     }else if(phase==='rush'){
       if(Math.floor(elapsed*10)!==Math.floor((elapsed-dt)*10)){
         rustle(.16,.16+elapsed*.22,900)

@@ -1,31 +1,189 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Homeless Christmas · 성탄 전야</title>
-<style>
-*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#101636;color:ivory;font: bold 15px system-ui;overflow:hidden}canvas,section{position:fixed;inset:0}section{pointer-events:none}button{pointer-events:auto;background:#ba2639;color:white;border:0;border-radius:40px;font:inherit;padding:16px 30px;cursor:pointer;box-shadow:0 3px 0 #72172a}button:hover{background:#df394a}#menu{background:linear-gradient(90deg,#080f28d9,transparent 68%),linear-gradient(0deg,#0d122988,transparent 42%);display:flex;flex-direction:column;justify-content:center;align-items:start;padding:6vw;text-shadow:0 2px 8px #15152c66}
-small{color:#ffda90;letter-spacing:.22em;font: bold 12px system-ui;letter-spacing:.2em}h1{font:italic bold clamp(54px,8vw,145px)/.85 Georgia,serif;margin:3vh 0 2vh;letter-spacing:-.065em;color:#fff5dc}p{line-height:1.8;font-weight:500;white-space:pre-line}#guide{position:absolute;bottom:5%;font-size:13px;color:#e7e5ef}#menu button{margin-top:2vh;min-width:200px}
-#hud{text-shadow:0 1px 5px #111}header{display:flex;justify-content:space-between;padding:18px;align-items:start}header div,#hint,#toast{border-radius:15px;padding:10px 16px;background:#121832c9}#dot,#hint,#toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}#dot{border-radius:50%;border:1px solid #3339;width:7px;height:7px;background:white}#hint{top:62%;white-space:nowrap}#toast{top:20%;text-align:center}#flash{position:fixed;inset:0;box-shadow:inset 0 0 15vw #ff001d;opacity:0}
-[hidden],#hint:empty,#toast:empty,#touch{display:none!important}
-@media(pointer:coarse){#guide{display:none}#touch{display:flex!important;position:absolute;bottom:6%;right:4%;gap:10px;max-width:180px;flex-wrap:wrap;justify-content:end}#touch button,#stick{background:#121832ad;border:1px solid #fff6;padding:13px;box-shadow:none}#stick{pointer-events:auto;position:fixed;left:6%;bottom:9%;width:106px;height:106px;border-radius:100%;display:grid;place-items:center}#thumb{width:44px;height:44px;background:#fff9;border-radius:100%}header{padding:8px;font-size:12px}#hint{font-size:12px}#toast{width:max-content;max-width:90%}#menu{justify-content:end;padding-bottom:10vh}h1{font-size:min(14vw,15vh)}p{font-size:13px}}
-#again{background:#243155;box-shadow:none;padding:9px 15px;font-size:13px}#title.end{font:800 clamp(32px,5vw,80px) system-ui;letter-spacing:-.06em}#story{max-width:90vw}</style><link rel="stylesheet" href="/story.css"></head><body>
-<section id="hud" hidden><header><div id="clock"></div><div id="aura">
-  <span>AURA<b id="auraValue">0</b></span>
-  <span>EYES ON YOU<b id="eyes">0명 ×0.5</b></span>
-  <span>HYPE<b id="hypeValue">0%</b><meter min="0" max="100" value="0" id="hype" aria-label="HYPE"></meter></span>
-  <span>TIME<b id="auraTime">4:00</b></span>
-  <output id="auraChange"></output>
-</div><div id="reaction"></div></header>
-<aside id="episode" hidden><span id="remaining"></span><span id="person"></span><div id="eventName"></div>
-<div id="request"></div><div id="beat" hidden><span id="pulse"></span></div></aside>
-<div id="waypoint" hidden></div><div id="dot"></div><div id="hint"></div><div id="toast"></div><div id="flash"></div>
-<div id="acts"><button data-key="KeyB"><kbd>B</kbd>구걸</button><button data-key="KeyJ"><kbd>J</kbd>재롱</button><button data-key="KeyK"><kbd>K</kbd>버스킹</button></div>
-<div id="onstage"><span id="playing"></span><div id="progress"></div></div>
-<div id="touch"><div id="stick"><div id="thumb"></div></div><button data-key="Space">점프</button><button data-key="KeyF">대화</button><button data-key="throw">던지기</button><button data-key="KeyE">사용</button><button data-key="hit">주먹</button><button data-key="Escape">Ⅱ</button></div></section>
-<section id="prologue" hidden>
-  <div id="caption"><small>✦　12.24　 ·　 SEOUL</small><h1>성탄 전야</h1></div>
-  <div id="choice"><button id="smash"><kbd>E</kbd>눈사람 부수기</button>
-    <div id="walking">손에 든 눈을 위로 드래그　 ·　 WASD 이동</div></div>
-  <div id="impact"></div>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="data:,">
+  <title>Homeless Christmas · 성탄 전야</title>
+  <link rel="stylesheet" href="/story.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="symbols">
+    <symbol id="holly" viewBox="0 0 63 43">
+      <path fill="#50ab7e" stroke="#143938" stroke-width="2.6" d="M28 31Q4 28 7 16Q13 16 10 3Q22 11 25 6Q35 11 28 31Z"/>
+      <path fill="#308666" stroke="#143938" stroke-width="2.6" d="M29 32Q32 12 44 15Q46 19 60 11Q56 24 61 26Q51 38 29 32Z"/>
+      <path fill="none" stroke="#143938" stroke-width="2" d="m18 14 10 16 22-9"/>
+      <g fill="#ed4343" stroke="#551f2a" stroke-width="2.4">
+        <circle cx="26" cy="25" r="7"/><circle cx="37" cy="32" r="7"/><circle cx="22" cy="34" r="7"/>
+      </g>
+      <path stroke="#fff3ce" stroke-width="3" stroke-linecap="round" d="M24 22h1m10 7h1m-17 3h1"/>
+    </symbol>
+    <symbol id="star" viewBox="0 0 48 48">
+      <path fill="#e79533" stroke="#30252b" stroke-width="2.5" d="M20 6Q24-2 28 6L33 15 43 17Q50 18 44 25L37 32 38 42Q38 48 30 44L23 40 12 45Q5 47 7 39L9 30 3 22Q-1 15 7 15L15 14Z"/>
+      <path fill="#ffda6c" d="M21 6Q24 0 27 7L32 16 42 18Q47 19 42 23L34 29 36 39Q37 43 31 40L23 35 12 41Q7 43 9 37L11 28 4 20Q1 16 8 16L16 15Z"/>
+      <path fill="none" stroke="#fff5c9" stroke-linecap="round" stroke-width="3" d="M11 19 19 18 23 10"/>
+    </symbol>
+    <symbol id="pause" viewBox="0 0 24 24">
+      <path d="M8 5v14m8-14v14" stroke-width="4"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M4 12h16m-6-6 6 6-6 6"/>
+    </symbol>
+    <symbol id="mouse" viewBox="0 0 24 24">
+      <rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 3v6M5 10h14"/>
+    </symbol>
+    <symbol id="jump" viewBox="0 0 24 24">
+      <path d="M4 21h16M12 17V3m-7 7 7-7 7 7"/>
+    </symbol>
+    <symbol id="chat" viewBox="0 0 24 24">
+      <path d="M6 17Q2 16 2 11V9Q2 4 9 4h6q7 0 7 6v1q0 6-8 6h-2l-6 4zM8 10h.2m3.8 0h.2m3.8 0h.2"/>
+    </symbol>
+    <symbol id="hand" viewBox="0 0 24 24">
+      <path d="M6 18 3 12q-1-4 2-3l3 3V6q0-4 4-3l3 1q5 0 5 5l-2 9ZM7 18l.5 3H18v-3M12 4v4m4-3v4"/>
+    </symbol>
+    <symbol id="interact" viewBox="0 0 24 24">
+      <path d="M7 13V6a1.8 1.8 0 0 1 3.6 0V3.8a1.8 1.8 0 0 1 3.6 0V6a1.8 1.8 0 0 1 3.6 0v2a1.7 1.7 0 0 1 3.4 0v5q0 9-8 9-4 0-7-4l-4-6q-.3-3 2.5-1zM10.6 5v5m3.6-5v5m3.6-3v4"/>
+    </symbol>
+    <symbol id="stamp" viewBox="0 0 82 96">
+      <path fill="#b72b34" d="M0 0h82v96H0Z"/>
+      <path fill="#1e554b" stroke="#ffebc6" stroke-width="2.5" d="M6 6h70v84H6Z"/>
+      <path fill="#fff5d9" d="M12 86q4-22 29-22t29 22Z"/>
+      <circle cx="41" cy="52" r="21" fill="#fff5d9"/>
+      <path d="M21 68q24 6 39-1m-8 4 4 15" fill="none" stroke="#d3323e" stroke-width="7"/>
+      <path fill="#1c2931" d="M15 39 24 37 21 19 51 14 55 31 64 30 66 36 16 45Z"/>
+      <path stroke="#d3323e" stroke-width="5" d="m24 34 30-5"/>
+      <g fill="#1c2931"><circle cx="32" cy="50" r="2.4"/><circle cx="48" cy="48" r="2.4"/></g>
+      <path fill="#ee852f" d="m40 52 13 3-13 3Z"/>
+      <path d="M34 60q7 6 13-1" stroke="#35272d" stroke-width="2" fill="none" stroke-dasharray="2 2"/>
+      <path d="M13 22h5m-2-3v6m45-7h8m-4-4v8m-1 37h7m-3-4v8M11 62h5m-3-3v6" stroke="#fff5d9" stroke-width="2"/>
+    </symbol>
+  </svg>
+
+  <section id="hud" aria-label="게임 화면" hidden>
+    <header>
+      <div id="aura" role="progressbar" aria-label="아우라" aria-valuemin="0">
+        <div class="score">
+          <svg aria-hidden="true"><use href="#star"/></svg>
+          <span>아우라</span><b id="auraValue"></b><small>/ <span id="auraMax"></span></small>
+        </div>
+        <div class="track"><div id="auraFill"></div></div>
+      </div>
+      <b id="wallet"></b>
+      <button id="openShop" aria-label="상점" title="상점 (O)">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3L4 7Zm4 3V6a4 4 0 1 1 8 0v4"/></svg>상점
+      </button>
+      <button id="pauseButton" data-key="Escape" aria-label="일시정지" title="일시정지 (Esc)"><svg class="icon"><use href="#pause"/></svg></button>
+    </header>
+    <aside id="episode" hidden>
+      <div class="sender"><span id="person"></span><span id="chapter"></span></div>
+      <div id="eventName"></div>
+      <div id="request"></div>
+      <div id="duel" hidden>
+        <label>나 <meter id="myHP" min="0" max="3"></meter></label>
+        <label>산타 <meter id="santaHP" min="0" max="5"></meter></label>
+      </div>
+    </aside>
+    <div id="waypoint" hidden></div>
+    <div id="buskerTag" hidden></div>
+    <div id="scorePop"></div>
+    <div id="dot"></div>
+    <div id="toast" role="status"></div>
+    <div id="flash"></div>
+    <div id="hint"></div>
+    <div id="viewfinder" hidden><span>두 사람의 얼굴과 발끝을 담아 주세요</span>
+      <button class="scarf" id="shutter">찰칵!</button><button id="cancelPhoto">취소</button>
+    </div>
+    <figure id="snapshot" hidden><img alt="커플 기념사진"><figcaption>서울광장　·　12월 24일</figcaption></figure>
+    <div id="acts">
+      <button id="beg" data-key="KeyB"><kbd>B</kbd><span id="begLabel">구걸하기</span></button>
+      <button data-key="KeyJ"><kbd>J</kbd>재롱</button>
+    </div>
+    <div id="onstage"><span id="playing"></span><div id="progress"></div></div>
+    <div id="mouseGuide"><svg class="icon"><use href="#mouse"/></svg>좌클릭 공격</div>
+    <div id="touch">
+      <div id="stick"><div id="thumb"></div></div>
+      <button data-key="KeyF"><svg class="icon"><use href="#chat"/></svg>대화</button>
+      <button data-key="Space"><svg class="icon"><use href="#jump"/></svg>점프</button>
+      <button data-key="KeyE"><svg class="icon"><use href="#interact"/></svg>사용</button>
+      <button data-key="hit"><svg class="icon"><use href="#hand"/></svg><span id="attackLabel">주먹</span></button>
+    </div>
+  </section>
+
+  <section id="shop" role="dialog" aria-labelledby="shopName" hidden>
+    <div id="mirror"><span>드래그해서 돌려보기</span></div>
+    <div id="counter">
+      <div>
+        <h2 id="shopName">성탄 상점</h2>
+        <button id="closeShop">나가기 <kbd>Esc</kbd></button>
+      </div>
+      <p>내 지갑 <strong id="purse"></strong></p>
+      <div id="rack"></div>
+      <p id="shopNotice" role="status"></p>
+      <button id="buy" class="scarf"></button>
+    </div>
+  </section>
+  <section id="prologue" hidden>
+    <div id="caption">
+      <h1><span id="openingTitle">성탄 전야</span><svg aria-hidden="true"><use href="#holly"/></svg></h1>
+      <p><span id="date">12월 24일</span> <span>서울광장</span></p>
+    </div>
+    <div id="choice">
+      <button id="smash" class="scarf"><kbd>E</kbd><span id="snowVerb">눈사람 부수기</span></button>
+      <div id="walking"></div>
+    </div>
+    <div id="exploreKeys"><kbd>WASD</kbd> 이동 <svg class="icon"><use href="#mouse"/></svg> 드래그로 둘러보기</div>
+    <div id="pauseKey"><kbd>Esc</kbd> 일시정지</div>
+    <div id="impact"></div>
+  </section>
+<section id="keepsake" hidden tabindex="-1" aria-labelledby="greeting">
+  <div id="postcard">
+    <figure>
+      <img id="photo" alt="크리스마스트리 앞에서 눈사람이 된 나와 아이, 광장 주민들이 함께 찍은 사진">
+      <figcaption><i>Homeless Christmas</i><span>SEOUL　·　12.25</span></figcaption>
+    </figure>
+    <div class="greeting">
+      <h1 id="greeting">Merry <br>Christmas!</h1>
+      <dl>
+        <div><dt>남을 때린 횟수</dt><dd id="given"></dd></div>
+        <div><dt>남에게 맞은 횟수</dt><dd id="taken"></dd></div>
+        <div><dt>구걸로 번 돈</dt><dd id="earnings"></dd></div>
+      </dl>
+      <a id="savePhoto" download="Homeless-Christmas.jpg">단체사진 저장</a>
+      <div class="after"><button id="return">계속 놀기</button><button id="restart">처음부터 다시</button></div>
+    </div>
+  </div>
 </section>
-<section id="blackout"></section>
-<section id="menu" hidden><small id="tag">✦　12.24　·　SEOUL　·　21:00</small><h1 id="title">Homeless<br>Christmas</h1><p id="story">아우라 30 미만이면 말을 건 상대가 주먹을 날립니다.<br>음수가 되면 가만히 있어도 쫓아옵니다.<br>재롱과 버스킹으로 아우라를 올려 근육을 키우세요.</p><button id="start">거리로 나가기　→</button><button id="again" hidden>처음부터 다시</button><div id="guide">WASD 이동　 Shift 달리기　 Space 점프　 E 줍기·사용　 F 대화　 좌클릭 공격　 우클릭 던지기　 Esc 일시정지</div></section>
-<script type="module" src="/main.js"></script></body></html>
+  <aside id="defeat" hidden></aside>
+  <section id="blackout"></section>
+
+  <section id="menu" aria-labelledby="title" data-mode="start" hidden>
+    <article>
+      <div class="postmark" aria-hidden="true">
+        <svg><use href="#stamp"/></svg>
+        <svg viewBox="0 0 82 32"><path d="M0 8q10-9 26 0t28 0 28 0M0 16q10-9 26 0t28 0 28 0M0 24q10-9 26 0t28 0 28 0"/></svg>
+      </div>
+      <div id="tag">12월 24일　서울광장</div>
+      <h1 id="title">성탄 전야</h1>
+      <div id="story">
+        <p id="narrative">빨간 자선냄비를 찾아보세요. 아우라가 오르면 옷이 바뀌고 주먹도 강해집니다.</p>
+        <div id="results" hidden>
+          <strong id="finalScore"></strong><span id="balance"></span>
+          <div id="fight"></div>
+        </div>
+      </div>
+      <div class="menuActions">
+        <button id="start" class="scarf"><span id="startLabel">거리로 나가기</span><svg class="icon"><use href="#arrow"/></svg></button>
+        <button id="again" hidden>처음부터 다시</button>
+      </div>
+      <div id="guide">
+        <span><kbd>WASD</kbd> 이동</span><span><kbd>드래그</kbd> 시점</span>
+        <span class="mainKeys"><kbd>Shift</kbd> 달리기</span><span class="mainKeys"><kbd>Space</kbd> 점프</span>
+        <span class="mainKeys"><kbd>E</kbd> 사용</span><span class="mainKeys"><kbd>F</kbd> 대화</span>
+        <span class="mainKeys"><kbd>좌클릭</kbd> 공격</span><span class="mainKeys"><kbd>O</kbd> 상점</span>
+        <span class="mainKeys"><kbd>B</kbd> 구걸</span><span class="mainKeys"><kbd>J</kbd> 재롱</span>
+      </div>
+    </article>
+  </section>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

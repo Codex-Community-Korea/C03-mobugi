@@ -10,11 +10,31 @@ const circles=[
   [[9,10],['목도리 예쁘다!','어제 직접 떴어.']],
   [[8,15],['저기 별 보이지?','트리 꼭대기?']]
 ]
+const conversations=[
+  ['저기 군밤 냄새 난다!','한 봉지 나눠 먹자.','내가 사 올게.','뜨거울 때 먹자!'],
+  ['우리 사진 찍을까?','트리 앞에서 찍자!','눈에 눈 들어갔어!','잠깐, 다시 찍자.'],
+  ['첫 소절 누가 해?','내가 먼저 부를게!','화음은 나한테 맡겨.','라라라♪','한 번만 더!','이번엔 딱 맞았어!'],
+  ['버스 막차 몇 시지?','아직 한 시간 남았어.','그럼 코코아 한 잔?','난 마시멜로도!'],
+  ['올해 소원은 뭐야?','내년에도 여기 오기.','같이 올 거지?','당연하지!'],
+  ['손이 꽁꽁 얼었어.','내 핫팩 하나 줄까?','와, 따뜻해!','두 개 챙겨 왔지.'],
+  ['선물 다 포장했어?','리본이 다 풀렸어…','내가 묶어 줄게.','역시 너밖에 없다!'],
+  ['저 별, 반짝이는 거 봐!','꼭 우리 집 트리 같아.','우리 건 엄청 작잖아.','그래도 제일 예뻐.']
+]
+function friendGroups(crowd){
+  const seen=new Set(),result=[]
+  for(const n of crowd){
+    if(!n.friend||seen.has(n))continue
+    const people=[]
+    for(let p=n;p&&!seen.has(p);p=p.friend){people.push(p);seen.add(p)}
+    result.push([people,conversations[result.length%conversations.length]])
+  }
+  return result
+}
 const {smoothstep}=T.MathUtils
 const q=new T.Quaternion(),world=new T.Quaternion(),euler=new T.Euler()
 const v=new T.Vector3(),axis=new T.Vector3(),desired=new T.Vector3()
 const bearing=(a,b)=>Math.atan2(b.p.x-a.p.x,b.p.z-a.p.z)
-function pointBone(bone,x,y,z,yaw,weight){
+export function pointBone(bone,x,y,z,yaw,weight){
   bone.getWorldQuaternion(world)
   axis.set(0,1,0).applyQuaternion(world)
   desired.set(x,y,z).normalize().applyAxisAngle(T.Object3D.DEFAULT_UP,yaw)
@@ -22,12 +42,12 @@ function pointBone(bone,x,y,z,yaw,weight){
   bone.parent.getWorldQuaternion(world)
   bone.quaternion.slerp(world.invert().multiply(q),weight)
 }
-function converse(n,other,t,voice,dt){
+function converse(n,other,t,voice,dt,plaza){
   const yaw=bearing(n,other)
   const sway=Math.sin(t*5+n.i),nod=Math.sin(t*8+n.i)
   const bodyYaw=yaw+.16*Math.sin(t*1.7+n.i)
   n.angle=T.MathUtils.damp(n.angle,n.angle+Math.atan2(Math.sin(bodyYaw-n.angle),Math.cos(bodyYaw-n.angle)),8,dt)
-  n.animate?.(dt,0,false)
+  if(!plaza)n.animate?.(dt,0,false)
   n.root.rotation.y=n.angle
   const side=n.i%2?1:-1
   if(n.joints){
@@ -69,10 +89,11 @@ function murmur(audio,bus,n,pan,volume){
   voice.start(now);voice.stop(now+.19)
 }
 
-export function smalltalk(crowd,overlay,getAudio){
-  const groups=circles.map(([ids,lines],i)=>{
-    const people=ids.map(id=>crowd[id])
-    for(const [k,n] of people.entries())n.angle=n.root.rotation.y=bearing(n,people[k?0:1])
+export function smalltalk(crowd,overlay,getAudio,plaza=false){
+  const clusters=plaza?[]:circles.map(([ids,lines])=>[ids.map(id=>crowd[id]),lines])
+  clusters.push(...friendGroups(crowd))
+  const groups=clusters.map(([people,lines],i)=>{
+    if(!plaza)for(const [k,n] of people.entries())n.angle=n.root.rotation.y=bearing(n,people[k?0:1])
     return {people,lines,period:2.24+(i*.31)%.65,start:(i*.79)%2,next:0}
   })
   const bubbles=[0,1].map(()=>{
@@ -81,22 +102,54 @@ export function smalltalk(crowd,overlay,getAudio){
     overlay.append(el)
     return el
   })
-  let bus
+  let bus,nextMeeting=0,topic=0
+  const free=n=>!n.hunting&&!n.engaged&&!n.flinch&&!n.provoked&&!n.act&&n.down<=0&&n.mad<=0&&!n.attending&&!n.seat&&!n.audience&&!n.reaction
+  const nearby=(a,b)=>Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)<2.15
+  function meet(t){
+    for(const n of crowd)n.chatting=false
+    for(let i=groups.length-1;i>=0;i--){
+      const g=groups[i]
+      if(!g.until)continue
+      if(t>=g.until||!g.people.every(free)||!nearby(...g.people))groups.splice(i,1)
+    }
+    if(t<nextMeeting)return
+    nextMeeting=t+1.2
+    const walkers=crowd.filter(n=>!n.friend&&free(n)&&!n.storyWait&&t>=(n.chatAfter||0))
+    for(const a of walkers){
+      const b=walkers.find(n=>n!==a&&nearby(a,n))
+      if(!b)continue
+      const lines=conversations[topic++%conversations.length]
+      const until=t+lines.length*2.2
+      groups.push({people:[a,b],lines,start:-t,period:2.2,next:t,until})
+      a.chatAfter=b.chatAfter=until+6
+      break
+    }
+  }
   function quiet(){
     bus?.disconnect()
     bus=null
   }
-  function tick(t,dt){
+  function tick(t,dt,muted=false){
+    if(plaza)meet(t)
+    if(muted){
+      for(const el of bubbles)el.hidden=true
+      quiet()
+      return
+    }
     const audio=getAudio()
     if(audio&&!bus){bus=audio.createGain();bus.connect(audio.destination)}
     cam.updateMatrixWorld()
     const used=[]
     for(const g of groups){
       const {period,people,lines}=g
+      if(plaza&&!people.every(n=>free(n)&&(!n.friend||nearby(n,n.friend))))continue
       const turn=Math.floor((t+g.start)/period),age=(t+g.start)%period
       const speaker=people[turn%people.length],listener=people[(turn+1)%people.length]
       const voice=smoothstep(age,0,.22)*smoothstep(period-age,.15,.46)
-      for(const n of people)converse(n,n===speaker?listener:speaker,t,n===speaker?voice:0,dt)
+      for(const n of people){
+        if(plaza)n.chatting=true
+        converse(n,n===speaker?listener:speaker,t,n===speaker?voice:0,dt,plaza)
+      }
       v.copy(speaker.p);v.y=2.03
       const distance=v.distanceTo(cam.position)
       v.project(cam)
@@ -105,13 +158,13 @@ export function smalltalk(crowd,overlay,getAudio){
         g.next=t+.125+.09*Math.random()
       }
       // Keep the snowman's face, title and controls clear, even while looking around.
-      if(!voice||used.length>=(cam.aspect<.8?1:2)||v.z>1||v.z<0||distance>6)continue
+      if(!voice||used.length>=(cam.aspect<.8?1:2)||v.z>1||v.z<0||distance>(plaza?13:6))continue
       const portrait=cam.aspect<.8
-      const margin=portrait?57:83
+      const margin=T.MathUtils.clamp(innerWidth*.08,portrait?68:83,108)
       const anchor=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2
       const x=portrait?T.MathUtils.clamp(anchor,margin,innerWidth-margin):anchor
-      if(x<margin||x>innerWidth-margin||anchor<0||anchor>innerWidth||y<46||y>innerHeight*.67||
-        (x<innerWidth*.30&&y<innerHeight*.16+34)||Math.abs(v.x)<(portrait?.50:.29)||
+      if(x<margin||x>innerWidth-margin||anchor<0||anchor>innerWidth||y<(plaza?108:46)||y>innerHeight*.67||
+        (x<innerWidth*.30&&y<innerHeight*.16+34)||Math.abs(v.x)<(plaza?.13:portrait?.50:.29)||
         used.some(p=>Math.abs(x-p.x)<margin*2&&Math.abs(y-p.y)<55))continue
       const el=bubbles[used.length]
       const line=lines[turn%lines.length]

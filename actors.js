@@ -1,4 +1,4 @@
-import {T,group,part,shadow,scene} from './world.js'
+import {T,group,part,shadow} from './world.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const red=0xb21c2b,cream=0xffedcc,dark=0x161a25,gold=0xffbc40
@@ -6,7 +6,7 @@ const oval=new T.SphereGeometry(.5,10,7)
 const round=new RoundedBoxGeometry(1,1,1,1,.22)
 const cloth=new T.MeshLambertMaterial({vertexColors:true})
 // Keep articulated joints independent; merge only their rigid pieces.
-function stitch(parent){
+export function stitch(parent){
  const pieces=parent.children.filter(o=>o.isMesh)
  const geometry=mergeGeometries(pieces.map(m=>{
    m.updateMatrix()
@@ -22,9 +22,10 @@ function stitch(parent){
 }
 export function person(type,i,x,z,underwear=false){
  const root=group(),body=group(root),legs=[],arms=[]
- root.position.set(x,0,z);shadow(root,0,0,.73)
- const cop=type==='경찰',santa=type.includes('산타'),coat=cop?0x143369:santa?red:[0x246356,0x66263e,0xb77727,0x35405c,0x243143][i%5]
- const trim=cop?gold:santa?cream:[red,gold,0x168267,red,cream][i%5]
+ root.position.set(x,0,z)
+ const shade=shadow(root,0,0,.73)
+ const cop=type==='경찰',santa=type.includes('산타'),coat=type==='여자친구'?0xea678e:cop?0x143369:santa||type==='구세군 봉사자'?red:[0x246356,0x66263e,0xb77727,0x35405c,0x243143][i%5]
+ const trim=type==='여자친구'?cream:cop?gold:santa?cream:[red,gold,0x168267,red,cream][i%5]
  const skin=[0xf1b894,0xcc8e62,0xeab18b][i%3]
  const B=(x,y,z,w,h,d,c,g=oval)=>part(body,x,y,z,w,h,d,c,g)
  if(underwear){
@@ -90,23 +91,23 @@ export function person(type,i,x,z,underwear=false){
    for(let s of [-1,1])B(s*.071,1.544,.167,.162,.079,.09,cream).rotation.z=-s*.28
  }else B(0,1.91,0,.105,.115,.105,trim)
  }
+ if(type==='여자친구'){
+   B(0,1.50,-.135,.377,.55,.22,0x3c242a)
+   for(const side of [-1,1]){
+     B(.16*side,1.635,0,.12,.167,.167,cream)
+     B(.135*side,1.447,.077,.063,.345,.069,0x3c242a)
+   }
+ }
  stitch(body)
  if(underwear)body.name="Boxer briefs"
  root.scale.setScalar(santa?1.02:.91+(i%4)*.032)
- return {root,body,legs,arms,type,i,underwear,cop,p:root.position,angle:i*2.4,timer:0,down:0,mad:0,v:new T.Vector3(),cool:0}
-}
-export function prop(name,parent=scene){
- const o=group(parent),B=(x,y,z,w,h,d,c,g=round)=>part(o,x,y,z,w,h,d,c,g)
- if(name==='빈 병'){
- B(0,0,0,.18,.4,.18,0x188858);B(0,.24,0,.09,.17,.09,0x188858);B(0,0,0,.19,.14,.19,cream)
- }else B(0,0,0,.18,.18,.18,0xe8ffff,new T.IcosahedronGeometry(1,1))
- return o
+ return {root,body,legs,arms,shade,type,i,underwear,cop,p:root.position,angle:i*2.4,timer:0,down:0,mad:0,v:new T.Vector3(),cool:0}
 }
 
 // A makeshift bed and a paper cup at the first third-person spawn.
 export function bedroll(x,z){
  const bed=group()
- bed.position.set(x,.012,z);bed.rotation.y=-.16
+ bed.position.set(x-.2,.012,z);bed.rotation.y=.35
  for(const side of [-1,1]){
    part(bed,side*.53,0,0,1.04,.02,1.05,side>0?0x9e714b:0xb48a5d)
    part(bed,side*.82,.013,0,.063,.006,1.05,0x866344)
@@ -120,4 +121,28 @@ export function bedroll(x,z){
  part(cup,0,.11,0,1,1,1,cream,new T.CylinderGeometry(.103,.079,.216,18,1,true))
  part(cup,0,.11,0,1,1,1,red,new T.CylinderGeometry(.097,.09,.06,18,1,true))
  part(cup,0,.192,0,.096,.004,.096,0x42251c,oval)
+}
+
+// A companion has no crowd membership, combat target, tips or quest interactions.
+export function companion(){
+ const n=person('여자친구',35,0,0)
+ n.root.visible=false
+ n.root.name='여자친구'
+ let destination,phase=0
+ n.follow=(player,dt,range,move,waypoint,canSee)=>{
+   const d=range(n.p)
+   if(!destination||range(destination)>1)destination={x:player.x,z:player.z}
+   const goal=canSee?player:waypoint(n.p,destination)
+   const speed=d>1.32?Math.min(7.8,(d-1.25)*3.8):0
+   n.angle=Math.atan2(goal.x-n.p.x,goal.z-n.p.z)
+   move(n.p,Math.sin(n.angle)*speed*dt,Math.cos(n.angle)*speed*dt)
+   if(n.animate)n.animate(dt,speed,false)
+   else{
+     n.root.rotation.y=n.angle
+     phase+=dt*speed*2.4
+     const swing=Math.sin(phase)*Math.min(.6,speed*.25)
+     n.legs.forEach((leg,i)=>{leg.rotation.x=i?swing:-swing;n.arms[i].rotation.x=-leg.rotation.x})
+   }
+ }
+ return n
 }

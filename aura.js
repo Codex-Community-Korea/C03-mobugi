@@ -1,3 +1,5 @@
+import {maxAura} from './rules.js'
+
 const thresholds=[[0,.5],[1,1],[3,1.5],[5,2],[8,3],[12,5],[15,8],[17,15]]
 export function audienceMultiplier(count){
   for(let i=1;i<thresholds.length;i++){
@@ -10,10 +12,9 @@ export function audienceMultiplier(count){
 // Signed base points, surprise (0–1), display name. Inputs only score when the action succeeds.
 export const actions={
   jump:[4,.22,'점프'],roof:[26,.83,'차 위 착지'],crouch:[2,.12,'웅크리기'],
-  throw:[6,.41,'던지기'],hit:[14,.7,'한 방'],aim:[20,.78,'눈덩이 명중'],
-  miss:[-5,.35,'헛주먹'],sell:[3,.17,'빈 병 판매'],
-  dance:[36,.87,'재롱'],busk:[48,1,'버스킹'],beg:[-12,.54,'구걸'],
-  clap:[8,.46,'박수'],theft:[23,.92,'봉투 챙기기'],return:[16,.57,'돌려주기']
+  hit:[14,.7,'한 방'],miss:[-5,.35,'헛주먹'],
+  dance:[36,.87,'재롱'],beg:[-12,.54,'구걸'],
+  clap:[8,.46,'박수']
 }
 const conditions=[['chase','추격',.75],['stage','무대',.5],['car','차 위',.8],['danger','위기',.6],['air','공중',.4]]
 export function situation(state,surprise=1){
@@ -44,11 +45,13 @@ function facing(n,p){
   const x=p.x-n.p.x,z=p.z-n.p.z,yaw=n.gaze??n.root.rotation.y
   return (x*Math.sin(yaw)+z*Math.cos(yaw))/Math.max(.01,Math.hypot(x,z))
 }
-export function createAura(crowd,player,obstacles){
+export function createAura(crowd,player,obstacles,{freeScoring=false}={}){
   const stale=new Map()
+  // A larger crowd should not skip most of the wardrobe on the first song.
+  const multiplier=()=>audienceMultiplier(watchers?Math.max(1,watchers*17/Math.max(17,crowd.length)):0)
   let total=0,now=0,watchers=0,hype=0,last=null,held=0,ended=false
   for(const [i,n] of crowd.entries()){
-    n.interest=0;n.watching=false;n.attending=false;n.nearby=false
+    n.interest=0;n.watching=false;n.attending=false;n.engaged=0
     n.curiosity=.84+((i*7)%17)*.02
   }
   function freshnessAt(type){
@@ -68,6 +71,7 @@ export function createAura(crowd,player,obstacles){
     return n.down<=0&&distance(n.p,player)<=16&&clearView(n.p,player,obstacles)
   }
   function excite(type,fresh=freshnessAt(type)){
+    if(!freeScoring)return
     const intensity=actions[type][1]*fresh
     if(!intensity)return
     for(const n of crowd){
@@ -85,50 +89,65 @@ export function createAura(crowd,player,obstacles){
       n.watching=n.interest>=.15&&facing(n,player)>.82&&visible(n)
       if(n.watching){watchers++;energy+=n.interest}
     }
-    hype=watchers?clamp(energy/watchers*(.65+.35*watchers/17)):0
+    hype=watchers?clamp(energy/watchers*(.65+.35*watchers/Math.max(17,crowd.length))):0
+  }
+  // All sources, including passive points and one-off quest rewards, share the cap.
+  function add(points){
+    if(ended)return 0
+    const remaining=maxAura-total
+    // Set the endpoint exactly, even when the starting score is a negative fraction.
+    total=points>=remaining?maxAura:total+points
+    return Math.min(points,remaining)
   }
   function award(type,state){
-    if(ended)return
+    if(ended||!actions[type])return
     measure()
     const [base,surprise,label]=actions[type],fresh=remember(type)
-    const context=situation(state,surprise),audience=audienceMultiplier(watchers)
-    const points=base*audience*context.multiplier*fresh
-    total+=points
+    const context=situation(state,surprise),audience=multiplier()
+    // The story still needs spectators and tips. Only classic mode pays for free play.
+    const points=freeScoring?add(base*audience*context.multiplier*fresh):0
     last={type,label,base,points,fresh,audience,context,until:now+1.85}
     excite(type,fresh)
     return last
   }
-  function rate(){return 2*hype*audienceMultiplier(watchers)}
+  function rate(){return freeScoring?2*hype*multiplier():0}
   function tick(dt,performing){
-    if(ended)return
+    if(ended&&freeScoring)return
     now+=dt
     const active=crowd.filter(n=>n.watching&&n.interest>.38&&visible(n))
-    const boost=performing?freshnessAt(performing)*actions[performing][1]:0
+    const boost=actions[performing]?freshnessAt(performing)*actions[performing][1]:0
     for(const n of crowd){
       const d=distance(n.p,player),clear=visible(n)
-      // A close pass catches their eye once. Standing still lets interest fade.
-      if(clear&&d<2.4&&!n.nearby){
-        n.interest=Math.max(n.interest,.38*n.curiosity)
-        n.nearby=true
-      }else if(d>3||!clear)n.nearby=false
+      n.engaged=Math.max(0,n.engaged-dt)
+      if(!freeScoring){
+        n.attending=clear&&n.engaged>0
+        n.interest=n.attending?1:0
+        continue
+      }
       const neighbors=clear&&n.interest<.36?active.filter(a=>a!==n&&distance(a.p,n.p)<5.5&&clearView(a.p,n.p,obstacles)).length:0
       const attraction=boost&&clear&&d<4+boost*12?boost*(1-d/20)*.56:0
       const influence=Math.min(.54,neighbors*.23)
       n.interest=clamp(n.interest+dt*((attraction+influence)*n.curiosity-(clear?.095:.39)))
       if(clear&&n.hunting)n.interest=Math.max(n.interest,.18)
-      n.attending=clear&&n.interest>=.15
+      n.attending=clear&&n.engaged>0
     }
     measure()
-    if(!watchers){held=0;return}
+    if(!freeScoring||!watchers){held=0;return}
     held+=dt
-    while(held>=1){
-      held--
-      total+=rate()
-    }
+    const seconds=Math.floor(held)
+    held-=seconds
+    add(seconds*rate())
   }
-  return {tick,award,excite,freshnessAt,
+  return {tick,award,excite,freshnessAt,reward:add,freeScoring,
+    reset(){
+      total=held=hype=watchers=0
+      stale.clear()
+      last=null
+      ended=false
+      for(const n of crowd){n.engaged=n.interest=0;n.watching=n.attending=false}
+    },
     end(){ended=true;last=null},
     get perSecond(){return ended?0:rate()},
     get score(){return total},get watchers(){return watchers},get hype(){return hype},
-    get multiplier(){return audienceMultiplier(watchers)},get recent(){return last?.until>now?last:null}}
+    get multiplier(){return multiplier()},get recent(){return last?.until>now?last:null}}
 }

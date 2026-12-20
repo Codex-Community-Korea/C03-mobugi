@@ -37,10 +37,8 @@ export function toddler(parent){
     oval(leg,0,-.198,.025,.087,.072,.115,0x83412a)
     arms.push(arm);legs.push(leg)
   }
-  const snow=oval(arms[0],0,-.31,.045,.09,.092,.086,frost)
   function pose(t,building,running){
     const swing=Math.sin(t*(running?14:4))
-    snow.visible=building
     if(building)root.rotation.y=1.67
     head.rotation.y=0
     coat.position.y=running?Math.abs(swing)*.052:0
@@ -54,7 +52,6 @@ export function toddler(parent){
     }
   }
   function offer(u,point){
-    snow.visible=false
     root.rotation.y=1.67-u*.96
     coat.rotation.x=.12-.15*u
     head.rotation.set(-.17-.32*u,-.33*u,0)
@@ -63,28 +60,21 @@ export function toddler(parent){
     parent.worldToLocal(arms[0].localToWorld(point))
     point.x+=.027
   }
-  return {root,head,pose,offer}
+  return {root,head,pose,offer,arms}
 }
 
 export function snowman(parent){
   const figure=group(parent),hat=group(figure),scarf=group(figure),loose=[]
   figure.name='Snowman'
   figure.scale.setScalar(.84)
-  const buttons=[],patches=[]
-  function pack(p){
-    const patch=oval(figure,0,0,0,.127,.102,.054,frost)
-    patch.position.copy(p).divideScalar(figure.scale.x)
-    patch.rotation.y=p.x*1.7
-    patches.push(patch)
-    if(patches.length>5)patches.shift().removeFromParent()
-  }
+  const buttons=[],layers=[],twigs=[]
   const ice=0xe2eeff
   const head=group(figure)
   head.name='Snowman head'
   head.position.y=1.73
   oval(head,0,0,0,.37,.366,.37,frost)
   for(const [y,r] of [[.49,.61],[1.15,.465]]){
-    oval(figure,0,y,0,r,r*.99,r,frost)
+    layers.push(oval(figure,0,y,0,r,r*.99,r,frost))
   }
   for(let i=-2;i<=2;i++){
     oval(head,i*.069,-.137+i*i*.014,.345-i*i*.004,.022,.022,.021,coal)
@@ -99,6 +89,7 @@ export function snowman(parent){
     part(twig,side*-.06,.43,0,.019,.26,.018,0x69391e,tube).rotation.z=side*.59
     part(twig,side*.06,.425,0,.016,.2,.016,0x69391e,tube).rotation.z=-side*.72
     loose.push(twig)
+    twigs.push(twig)
   }
   const nose=part(head,-.023,-.013,.457,.071,.286,.071,0xff6812,new T.ConeGeometry(1,1,18))
   nose.rotation.set(1.56,0,.23)
@@ -181,5 +172,5 @@ export function snowman(parent){
     })
     chunks.instanceMatrix.needsUpdate=true
   }
-  return {knockHead,tumble,smash,fall,buttons,pack,figure}
+  return {knockHead,tumble,smash,fall,buttons,figure,layers,head,hat,scarf,twigs}
 }
