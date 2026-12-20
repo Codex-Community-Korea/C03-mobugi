@@ -56,8 +56,8 @@ export function person(type,i,x,z){
    part(arm,0,-.607,.076,.129,.188,.145,dark,oval)
    stitch(arm);arms.push(arm)
  }
- B(0,1.778,0,.362,.253,.375,coat)
- B(0,1.731,0,.363,.105,.392,cop?dark:trim)
+ B(0,1.778,0,.362,.253,.375,type==='주인공'?red:coat)
+ B(0,1.731,0,.363,.105,.392,type==='주인공'?red:cop?dark:trim)
  if(cop){
    B(0,1.725,.132,.344,.044,.29,dark)
    B(0,1.79,.181,.065,.069,.025,gold)
@@ -92,22 +92,5 @@ export function prop(name,parent=scene){
  }else if(name==='빈 병'){
  B(0,0,0,.18,.4,.18,0x188858);B(0,.24,0,.09,.17,.09,0x188858);B(0,0,0,.19,.14,.19,cream)
  }else B(0,0,0,.18,.18,.18,0xe8ffff,new T.IcosahedronGeometry(1,1))
- return o
-}
-export function mitten(cam,s){
- const o=group(cam)
- const sew=(x,y,z,w,h,d,color,geo=round)=>part(o,x*s,y,z,w,h,d,color,geo)
- sew(0,0,.209,.185,.191,.355,0x233338)
- for(let j=0;j<4;j++)sew(0,0,.069+j*.014,.179,.168,.036,0x191d28)
- sew(0,.003,-.04,.167,.15,.187,0x7e2324)
- for(let j=0;j<4;j++){
-   const x=(j-1.5)*.039
-   sew(x,0,-.113+j*.004,.047,.134-j*.006,.084,0xa2352e)
-   sew(x,-.037,-.099,.043,.081,.094,0x7a2727)
- }
- sew(-.083,-.012,-.051,.073,.094,.134,0x9e332c,oval).rotation.y=s*.4
- sew(0,.082,-.027,.118,.006,.008,0xcc8251)
- for(let j=-3;j<=3;j++)sew(j*.014,.082,-.046,.003,.004,.017,0xd39d73)
- stitch(o)
  return o
 }

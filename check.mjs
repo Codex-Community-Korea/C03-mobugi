@@ -1,16 +1,23 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
+const url=process.env.GAME_URL||'http://127.0.0.1:5173/'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
 const p=await browser.newPage({viewport:{width:960,height:600}})
 const errors=[]
 p.on('pageerror',e=>errors.push(e));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-await p.goto('http://127.0.0.1:5173/')
+await p.goto(url)
 await p.waitForTimeout(500)
 await p.screenshot({path:'/tmp/game-menu.jpg'})
 await p.click('#start')
 const body=()=>p.locator('body').innerText()
 await p.waitForFunction(()=>document.querySelector('#hint').textContent.includes('줍기'),null,{timeout:5000})
+const inThirdPerson=()=>p.evaluate(async()=>{
+  const {cam,scene}=await import(performance.getEntriesByType('resource').find(r=>r.name.includes('/world.js')).name)
+  const actor=scene.getObjectByName('Player')
+  return actor.visible && actor.position.distanceTo(cam.position)>2 && Math.abs(actor.position.z-16)<.01
+})
+assert(await inThirdPerson())
 await p.keyboard.press('e')
 await p.mouse.down({button:'right'});await p.mouse.up({button:'right'})
 await p.waitForTimeout(900)
@@ -35,7 +42,7 @@ assert(await p.isVisible('#hud'))
 await p.keyboard.press('Escape')
 await p.waitForSelector('#again:visible')
 const m=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
-await m.goto('http://127.0.0.1:5173/')
+await m.goto(url)
 await m.tap('#start');await m.tap('[data-key=KeyE]');await m.waitForTimeout(500)
 await m.screenshot({path:'/tmp/game-mobile.jpg'})
 console.log(await m.locator('body').innerText())

@@ -1,0 +1,30 @@
+#episode {
+  position:absolute;top:76px;left:19px;width:min(292px,28vw);
+  background:linear-gradient(105deg,#111a32ef,#151b30c9);
+  padding:13px 16px 15px;border-left:3px solid #ffcc74;
+  border-radius:0 14px 14px 0;line-height:1.45;pointer-events:none;
+}
+#person,#remaining{font-size:12px;color:#ffcf80}
+#remaining{float:right;font-variant-numeric:tabular-nums}
+#eventName{font-weight:800;font-size:18px;letter-spacing:-.035em;margin:4px 0}
+#request{font-size:14px;font-weight:500;word-break:keep-all;color:#fffbef}
+#waypoint{position:absolute;transform:translate(-50%,-50%);background:#291b13cc;border:1px solid #ffd777a1;color:#ffda7a;padding:4px 8px;border-radius:18px;font-size:12px}
+#beat{position:relative;height:10px;border-radius:6px;background:linear-gradient(90deg,#334158 29%,#f5b23c 29% 71%,#334158 71%);margin-top:14px}
+#pulse{position:absolute;top:-4px;height:18px;width:4px;background:white;box-shadow:0 0 5px #fff}
+#toast{top:30%;max-width:46vw;word-break:keep-all}
+#story{max-width:min(510px,85vw);word-break:keep-all}
+@media(max-width:760px),(max-height:520px) {
+  #episode{top:53px;left:9px;width:min(270px,75vw);padding:7px 10px}
+  #eventName{font-size:14px;display:inline-block;margin:0 7px}
+  #request,#remaining,#person{font-size:11px}
+  #toast{top:37%;max-width:82vw;font-size:12px}
+  #hint{white-space:normal;width:max-content;max-width:84vw;text-align:center}
+  #title.end{font-size:clamp(21px,6vw,32px)}
+  #story{line-height:1.55}
+}
+@media(max-height:520px){
+  #episode{width:33vw}
+  #menu:has(.end){justify-content:center;padding:4vh 6vw}
+  #menu:has(.end) #story{margin:0;font-size:12px;line-height:1.35}
+  #menu:has(.end) button{padding:8px 14px}
+}

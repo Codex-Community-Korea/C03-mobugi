@@ -1,16 +1,29 @@
+import {makeHero} from './hero.js'
+import {followCamera} from './follow.js'
+import {footpaths} from './footpaths.js'
+import {encounters} from './encounters.js'
+import {loadCast} from './cast.js'
 import {scene,cam,T,group,part,renderer,weather,obstacles,shops,halos,burst,celebrate} from './world.js'
-import {person,prop,kitten,mitten} from './actors.js'
+import {person,prop,kitten} from './actors.js'
 import {level,ending,endings} from './rules.js'
 const $=id=>document.getElementById(id),canvas=renderer.domElement
-const player=cam.position,dir=new T.Vector3(),keys=new Set(),stick={x:0,z:0}
+const hero=makeHero(),follow=followCamera(cam,obstacles)
+const player=hero.p,dir=new T.Vector3(),keys=new Set(),stick={x:0,z:0}
 const s={cash:1000,heat:0,hits:0,cats:0,gifts:0,punches:0,chases:0,food:0,pet:0}
-const crowd=['산타 알바생','회사원','관장','가수','회사원','산타 알바생','회사원','취객','관장','회사원','가수','회사원','취객','회사원','경찰','경찰','산타 대장'].map((type,i)=>person(type,i,...[[-.6,11],[3,8],[-4,7],[4,2],[-6,-2],[0,-8],[5,-11],[-9,12],[11,12],[12,-6],[-12,0],[-3,-12],[2,-16],[15,4],[9,2],[-11,-5],[0,-18]][i]))
+const crowd=['산타 알바생','회사원','관장','가수','회사원','붕어빵 사장님','회사원','거리의 이웃','관장','회사원','가수','회사원','취객','회사원','경찰','경찰','산타 대장'].map((type,i)=>person(type,i,...[[-.6,11],[3,8],[-4,7],[4,2],[-6,-2],[-7,9.7],[5,-11],[-10,10],[11,12],[12,-6],[-12,0],[-3,-12],[2,-16],[15,4],[9,2],[-11,-5],[0,-18]][i]))
+loadCast([...crowd,hero]).catch(error=>console.warn("Mixamo fallback",error))
 const cats=[kitten(2,13),kitten(-6,-10),kitten(6,-5)]
-const items=[],hands=[mitten(cam,-1),mitten(cam,1)]
-let presented=false,held=null,active=false,begun=false,time=0,t=0,toastUntil=0,vy=0,y=0,cool=0,swing=0,shake=0,grace=0,walk=0,final=false,night=false,escaped=0,hitStop=0,catFood=0
+const items=[]
+let presented=false,held=null,active=false,begun=false,time=0,t=0,toastUntil=0,vy=0,y=0,cool=0,swing=0,shake=0,grace=0,faceLock=0,final=false,night=false,escaped=0,hitStop=0,catFood=0
 const duration=240
 const range=(a,b=player)=>Math.hypot(a.x-b.x,a.z-b.z)
 const clamp=T.MathUtils.clamp
+function alarm(){
+ const old=level(s.heat)
+ s.heat=Math.min(8,s.heat+4);escaped=0
+ if(old<3)s.chases++
+}
+const events=encounters({crowd,cats,s,msg,sound,range,player,stock:()=>{grace=12;s.food++},alarm})
 function drop(name,x,z){
  const o=prop(name);o.position.set(x,name==='바게트'?.115:name==='빈 병'?.21:.25,z)
  if(x||z)move(o.position,0,0,.32)
@@ -20,10 +33,10 @@ function drop(name,x,z){
 for(let [x,z] of [[.45,14.5],[-6,3],[4,-9],[10,10],[-8,-11]])drop('바게트',x,z).o.rotation.z=1.52
 for(let [x,z] of [[-1.7,13],[4,5],[-3,3],[1,-5],[-7,-4]])drop('선물',x,z)
 for(let i=0;i<16;i++)drop('빈 병',Math.sin(i*2.4)*(6+i*.7),Math.cos(i*2.4)*(6+i*.7))
-for(let i of [-1,1])part(scene,i*1.3,.61,17.6,.1,1.2,2.4,0x925633)
-part(scene,0,.65,18.7,2.6,1.3,.1,0x925633);part(scene,0,.07,17.65,2.5,.11,2,0xad734e)
-part(scene,0,.18,18,1.94,.15,.77,0x973742)
-player.set(0,1.7,16);cam.rotation.set(.19,.22,0)
+for(let i of [-1,1])part(scene,-3.5+i*1.3,.61,17.6,.1,1.2,2.4,0x925633)
+part(scene,-3.5,.65,18.7,2.6,1.3,.1,0x925633);part(scene,-3.5,.07,17.65,2.5,.11,2,0xad734e)
+part(scene,-3.5,.18,18,1.94,.15,.77,0x973742)
+cam.position.set(0,1.7,16);cam.rotation.set(.19,.22,0)
 let audio,beat=0,next=0
 const tune=[4,4,4,null,4,4,4,null,4,7,0,2,4,null,null,null,5,5,5,5,5,4,4,4,4,2,2,4,2,null,7,null]
 function sound(freq,len=.16,vol=.05,end=freq){
@@ -36,7 +49,7 @@ function sound(freq,len=.16,vol=.05,end=freq){
 function msg(text,d=1.9){$('toast').textContent=text;toastUntil=time+d}
 function look(dx,dy){
  if(!active)return
- cam.rotation.y-=dx*.0027;cam.rotation.x=clamp(cam.rotation.x-dy*.0027,-1.42,1.36)
+ cam.rotation.y-=dx*.0027;follow.tilt(follow.pitch-dy*.0027)
 }
 function move(p,dx,dz,r=.36){
  p.x+=dx;p.z+=dz
@@ -46,26 +59,26 @@ function move(p,dx,dz,r=.36){
  }
  p.x=clamp(p.x,-19.3,19.3);p.z=clamp(p.z,-19.3,19.3)
 }
-function facing(p,max,y=1){
+function facing(p,max){
  let d=range(p)
  if(d>max)return false
- let v=new T.Vector3(p.x-player.x,y-player.y,p.z-player.z)
- return v.normalize().dot(cam.getWorldDirection(dir))>.64||d<.92
+ const yaw=cam.rotation.y
+ return d<.92||((player.x-p.x)*Math.sin(yaw)+(player.z-p.z)*Math.cos(yaw))>d*.64
 }
-const nearest=(arr,get,max,y)=>arr.filter(a=>facing(get(a),max,y)).sort((a,b)=>range(get(a))-range(get(b)))[0]
-const citizen=()=>nearest(crowd.filter(n=>n.down<=0),n=>n.p,2.55,1.3)
+const nearest=(arr,get,max)=>arr.filter(a=>facing(get(a),max)).sort((a,b)=>range(get(a))-range(get(b)))[0]
+const citizen=()=>nearest(crowd.filter(n=>n.down<=0),n=>n.p,2.55)
 function target(){
- let cat=nearest(cats,c=>c.position,2.25,.5)
+ let cat=nearest(cats,c=>c.position,2.25)
  if(cat)return {label:catFood?'간식 주기':'고양이 쓰다듬기',cat}
- let shop=nearest(shops,a=>a,3.7,1.3)
+ let shop=nearest(shops,a=>a,3.7)
  if(shop)return {label:shop.name+' 구매 '+shop.price+'원',shop}
- let item=nearest(items.filter(a=>!a.fly),a=>a.p,2.65,.44)
+ let item=nearest(items.filter(a=>!a.fly),a=>a.p,2.65)
  if(!held&&item)return {label:item.name+(item.name==='빈 병'?' 팔기 +200원':' 줍기'),item}
  return {label:held?held.name==='바게트'?'바게트 먹기':'내려놓기':'눈 뭉치기'}
 }
 function equip(item){
- toastUntil=0;held=item;items.splice(items.indexOf(item),1);hands[1].add(item.o)
- item.p.set(0,.18,-.11);item.o.scale.setScalar(.42);item.o.rotation.set(-.4,0,.1)
+ toastUntil=0;held=item;items.splice(items.indexOf(item),1);hero.grip.add(item.o)
+ item.p.set(0,item.name==='바게트'?.23:0,.035);item.o.scale.setScalar(.78);item.o.rotation.set(0,0,.08)
 }
 function consume(){held.o.removeFromParent();held=null}
 function use(){
@@ -95,6 +108,9 @@ function talk(){
  if(held?.name==='선물'){
  consume();s.gifts++;s.heat=Math.max(0,s.heat-2);n.mad=0;msg('“이걸 저한테요? 메리 크리스마스!”');sound(783);return
  }
+ if(events.recall(n)&&n.cool<=0){
+   n.cool=6;return msg(events.recall(n),3)
+ }
  if(n.cool>0||n.guard)return msg(n.guard?'“오늘은 사고 치지 맙시다.”':'“아까 드렸잖아요!”')
  let amount=100*(1+Math.floor(Math.random()*8));n.cool=45;s.cash+=amount;msg('“따뜻한 거 사 드세요.”　+'+amount+'원')
 }
@@ -105,28 +121,62 @@ function strike(n,x,z,power){
  n.down=1.23;n.mad=7;n.v.set(x*power,0,z*power);n.angle=Math.atan2(-x,-z)
  shake=.16;hitStop=.065;sound(190,.23,.26,29)
  msg(n.type+'　'+(n.cop?'“거기 서세요!”':n.type.includes('산타')?'“저도 알바예요!”':n.type==='관장'?'“한 판 붙자고?”':'“오늘 크리스마스 이브라고요!”'))
+ events.hit(n)
  for(let a of crowd)if(!a.guard&&a!==n&&range(n.p,a.p)<6)a.mad=4
+}
+function faceAction(x,z){
+ hero.angle=hero.root.rotation.y=Math.atan2(x,z)
+ faceLock=.38
 }
 function attack(){
  if(cool>0)return
  if(held&&held.name!=='바게트'){cool=.38;return release(true)}
  swing=.31;cool=.36;s.punches++;sound(170,.13,.07,50)
- let n=citizen()
+ const n=citizen()
  if(n&&range(n.p)<(held?2.55:2.13)){
- cam.getWorldDirection(dir);strike(n,dir.x,dir.z,held?15:10)
+ dir.subVectors(n.p,player).setY(0).normalize()
+ faceAction(dir.x,dir.z)
+ strike(n,dir.x,dir.z,held?15:10)
+ }else{
+ faceAction(-Math.sin(cam.rotation.y),-Math.cos(cam.rotation.y))
  }
 }
 function release(fire){
  if(!held){if(!fire)return;equip(drop('눈덩이',0,0))}
  let a=held;held=null;scene.add(a.o);items.push(a);a.o.scale.setScalar(1)
- cam.getWorldDirection(dir);a.p.copy(player).addScaledVector(dir,.55)
- a.v.copy(dir).multiplyScalar(fire?16:2);a.v.y+=fire?1.65:0;a.fly=true;a.thrown=fire
+ // Aim from the hand, compensating for camera parallax and gravity.
+ const yaw=cam.rotation.y
+ dir.set(-Math.sin(yaw),0,-Math.cos(yaw))
+ a.p.copy(player).addScaledVector(dir,.46)
+ a.p.y+=keys.has('KeyC')?.98:1.42
+ if(fire){
+   const candidate=events.snowTarget()||nearest(crowd.filter(n=>n.down<=0),n=>n.p,6)?.p
+   const dist=candidate?range(candidate):0
+   const lock=dist>.5&&dist<9&&facing(candidate,9)&&Math.abs((candidate.x-player.x)*dir.z-(candidate.z-player.z)*dir.x)<.36+dist*.15
+   if(lock){
+     dir.subVectors(candidate,a.p);dir.y=0
+     const distance=dir.length()
+     dir.normalize()
+     dir.y=(1.26-a.p.y)/Math.max(distance,.55)+8.5*distance/256
+   }else{
+     dir.multiplyScalar(5.5).add(cam.position).sub(player)
+     dir.y=0;dir.normalize()
+     dir.y=Math.tan(follow.pitch)*(1+Math.max(0,cam.position.distanceTo(player)-1)/6)+(cam.position.y-a.p.y)/6+.16
+   }
+   faceAction(dir.x,dir.z)
+   swing=.31
+ }
+ a.v.copy(dir).multiplyScalar(fire?16:2)
+ a.fly=true;a.thrown=fire
  sound(320,.18,.04,60)
 }
 function physics(dt){
  for(let a of [...items]){
  if(!a.fly)continue
  a.v.y-=17*dt;a.p.addScaledVector(a.v,dt);a.o.rotation.z+=dt*7
+ if(events.onSnowball(a)){
+   a.o.removeFromParent();items.splice(items.indexOf(a),1);continue
+ }
  if(a.thrown&&a.p.y<2.2){
  let n=crowd.find(n=>n.down<=0&&range(a.p,n.p)<.68)
  if(n){dir.copy(a.v).normalize();strike(n,dir.x,dir.z,12);a.v.multiplyScalar(-.16);a.thrown=false}
@@ -137,6 +187,7 @@ function physics(dt){
  }
  }
 }
+const waypoint=footpaths(obstacles)
 function updateCrowd(dt){
  let threat=false
  for(let n of crowd){
@@ -145,8 +196,12 @@ function updateCrowd(dt){
  let hunt=n.guard?(boss?level(s.heat)===5:level(s.heat)>=(n.i===14?3:4)):n.type==='관장'&&n.mad>0
  let flee=!n.guard&&!hunt&&n.mad>0,speed=hunt?(boss?6:4.2):flee?5:1.04
  if(n.down>0){
- n.root.rotation.y=n.angle
+ if(n.seat)delete n.seat.path
+ if(n.queue)delete n.queue.path
+ n.counter=0
+ if(!n.animate)n.root.rotation.y=n.angle
  move(p,n.v.x*dt,n.v.z*dt);n.v.multiplyScalar(Math.exp(-4*dt))
+ if(n.animate){n.animate(dt,0,false);continue}
  n.body.rotation.x=-1.53*Math.min(1,n.down*4,(1.24-n.down)*7)
  n.body.position.y=.25*Math.sin(Math.min(1,n.down*3)*1.57)
  continue
@@ -157,23 +212,44 @@ function updateCrowd(dt){
  if(hunt&&d<6)threat=true
  if(hunt&&d<1.12&&y<.8){
  if(n.guard){
- const fine=Math.min(300,s.cash);s.cash-=fine;s.heat=0;player.set(0,1.7,16);cam.rotation.set(0,0,0)
+ const fine=Math.min(300,s.cash);s.cash-=fine;s.heat=0;player.set(0,0,16);vy=y=0
+ hero.angle=hero.root.rotation.y=Math.PI
+ cam.rotation.set(0,0,0);follow.tilt(-.145);follow.update(player,0,0,0,true)
  msg('벤치에서 눈을 떴다…　벌금 '+fine+'원',3)
- }else{n.mad=0;move(player,Math.sin(n.angle)*2,Math.cos(n.angle)*2);msg('“운동 좀 하셔야겠어요.”')}
+ }else{n.mad=0;n.counter=.74;move(player,Math.sin(n.angle)*2,Math.cos(n.angle)*2);msg('“운동 좀 하셔야겠어요.”')}
  $('flash').style.opacity=.8;setTimeout(()=>$('flash').style.opacity=0,250);sound(240,.45,.12,52)
  }
  }else if(n.i===0&&time<12){speed=0;n.angle=0}
  else if(n.timer<=0){n.angle+=Math.random()*4-2;n.timer=1+Math.random()*4}
- if(night&&!final){n.angle=Math.atan2(-p.x,-p.z);speed=Math.hypot(p.x,p.z)>5?2:0}
- if(!hunt&&!flee&&d<2.4){speed=0;n.angle=Math.atan2(player.x-p.x,player.z-p.z)}
+ if(!hunt&&!flee&&(n.storyWait||n.i===5)){
+   speed=0
+   if(d<6)n.angle=Math.atan2(player.x-p.x,player.z-p.z)
+ }
+ if(n.queue?.until<time)delete n.queue
+ const destination=n.seat||n.queue
+ if(!hunt&&!flee&&destination){
+   const gap=range(destination,p)
+   const target=waypoint(p,destination)
+   speed=gap>.24?Math.min(2.6,gap*3):0
+   n.angle=speed?Math.atan2(target.x-p.x,target.z-p.z):
+     destination.performer?0:n.seat?Math.atan2(-p.x,4.2-p.z):Math.PI
+ }else if(night&&!final){n.angle=Math.atan2(-p.x,-p.z);speed=Math.hypot(p.x,p.z)>5?2:0}
+ if(!hunt&&!flee&&!destination&&d<2.4){speed=0;n.angle=Math.atan2(player.x-p.x,player.z-p.z)}
+ if(n.animate&&((flee&&n.mad>3.48&&n.mad<=4)||n.counter>0))speed=0
  let x=p.x,z=p.z
  move(p,Math.sin(n.angle)*speed*dt,Math.cos(n.angle)*speed*dt)
  if(speed&&Math.hypot(p.x-x,p.z-z)<speed*dt*.25){
- if(hunt)move(p,Math.cos(n.angle)*speed*dt,-Math.sin(n.angle)*speed*dt)
+ if(destination)delete destination.path
+ if(hunt||destination)move(p,Math.cos(n.angle)*speed*dt,-Math.sin(n.angle)*speed*dt)
  else n.angle+=1.75
  }
  if(d<.72&&d>.001)move(p,(p.x-player.x)*(.72-d)/d,(p.z-player.z)*(.72-d)/d)
- n.root.rotation.y=n.angle
+ if(n.seat?.performer){
+   const raised=range(n.seat,p)<.62&&!hunt&&!flee
+   p.y=T.MathUtils.damp(p.y,raised?.255+.018*Math.sin(time*7):0,16,dt)
+ }
+ if(!n.animate)n.root.rotation.y=n.angle
+ if(n.animate){n.animate(dt,speed,flee);continue}
  let step=Math.sin(time*(speed>2?12:6)+n.i)*Math.min(.7,speed*.31)
  n.body.position.y=Math.abs(step)*.13
  for(let j=0;j<2;j++){n.legs[j].rotation.x=j?step:-step;n.arms[j].rotation.x=flee?2.5:j?-step:step}
@@ -196,31 +272,30 @@ function update(dt){
    cam.fov=T.MathUtils.damp(cam.fov,targetFov,7,dt)
    cam.updateProjectionMatrix()
  }
+ const oldX=player.x,oldZ=player.z
+ faceLock-=dt
  if(len>.08){
  let step=dt*speed/Math.max(1,len)
  move(player,(Math.cos(angle)*x+Math.sin(angle)*z)*step,(-Math.sin(angle)*x+Math.cos(angle)*z)*step)
- walk+=dt*speed*2
+ if(faceLock<=0)hero.angle=angle+Math.atan2(x,z)
  }
  vy-=19*dt;y=Math.max(0,y+vy*dt)
  if(!y)vy=0
- player.y=(crouch?1.04:1.68)+y+Math.sin(walk)*.035
+ player.y=y
  cam.rotation.z=shake*Math.sin(time*75)*.25
- hands.forEach((o,i)=>{
- const portrait=cam.aspect<.8
- o.scale.setScalar(portrait?.63:1)
- const punch=i?Math.sin(swing/.31*Math.PI):0
- o.position.set((i?1:-1)*Math.min(.29,cam.aspect*.34)*(1-punch*.89),(portrait?-.335:-.308)+Math.sin(walk+i*3)*.014+punch*.17,-.625-punch*.4)
- o.rotation.set(.22+punch*.5,i?.31:-.31,0)
- })
  physics(dt);updateCrowd(dt)
+ const speedNow=Math.hypot(player.x-oldX,player.z-oldZ)/Math.max(dt,.001)
+ const duck=hero.step({dt,speed:Math.min(speedNow,speed),jump:y,duck:crouch,attack:swing/.31,held})
+ follow.update(player,dt,y,duck)
+ if(!final)events.tick(time)
  if(time>next){
  next=time+.29;const note=tune[beat++%tune.length]
- if(note!==null&&(!night||final))sound(523.25*2**(note/12),.65,.024)
+ if(note!==null&&!events.rehearsal&&(time<213||final))sound(523.25*2**(note/12),.65,.024)
  if(len>.08&&!y)sound(94,.11,.04,44)
  }
  if(time>=duration-4&&!night){night=true;halos.material.opacity=.12;msg('광장에 모여드는 사람들…',4)}
  if(time>=duration&&!final){
- burst();
+ events.end();burst();
  final=true;halos.material.opacity=1.25;sound(392,2,.17);sound(587,2,.09)
  msg("✦　Merry Christmas　✦",3)
  }
@@ -236,26 +311,33 @@ function update(dt){
 function showMenu(end=false){
  active=false;keys.clear();stick.x=stick.z=0
  if(document.pointerLockElement)document.exitPointerLock()
- $('menu').hidden=false;$('hud').hidden=true;hands.forEach(o=>o.visible=false)
+ $('menu').hidden=false;$('hud').hidden=true
  $('again').hidden=false;$('start').textContent='계속 놀기　→'
- const [name,line]=endings[ending(s)]
+ const result=ending(s)
+ let [name,line]=endings[result]
+ if(result===5&&events.count()>0){
+   name=events.count()===6?'여섯 명의 초대장':'우리 동네의 밤'
+   line='오늘 밤 잘 곳을 묻기도 전에, 누군가 내 자리를 비워 뒀다.'
+ }
  $('tag').textContent=end?'✦　12.25　·　MERRY CHRISTMAS':'✦　잠시 쉬는 중'
  $('title').className='end';$('title').textContent=end?name:'성탄 전야'
- $('story').textContent=(end?line+'\n\n':'')+'주먹질 '+s.punches+'회　적중 '+s.hits+'회　경찰 출동 '+s.chases+'회\n선물 '+s.gifts+'개　고양이 쓰다듬기 '+s.pet+'회　잔액 '+s.cash+'원'
+ const memory=end?events.summary():''
+ $('story').textContent=(end?line+'\n'+(memory?'\n'+memory+'\n':'')+'\n':'')+'함께한 이웃 '+events.count()+' / 6　'+'주먹질 '+s.punches+'회　적중 '+s.hits+'회　경찰 출동 '+s.chases+'회\n선물 '+s.gifts+'개　고양이 쓰다듬기 '+s.pet+'회　잔액 '+s.cash+'원'
 }
 $('again').onclick=()=>location.reload()
 $('start').onclick=()=>{
+ if(final)events.resume()
  active=true;$('menu').hidden=true;$('hud').hidden=false
- hands.forEach(o=>o.visible=true)
- if(!begun){cam.rotation.set(-.075,0,0);begun=true;msg('발밑의 바게트를 주워 보세요.',2)}
+ hero.root.visible=true
+ if(!begun){cam.rotation.set(0,0,0);follow.update(player,0,0,0,true);begun=true;msg('발밑의 바게트를 주워 보세요.',2)}
  if(matchMedia('(pointer:fine)').matches)canvas.requestPointerLock?.()?.catch(()=>msg('드래그로 시점을 움직이세요.'))
  audio??=new AudioContext();audio.resume()
 }
-hands.forEach(o=>o.visible=false)
 function action(code){
  if(!active)return
  if(code==='Escape')showMenu()
  if(code==='Space'&&!y)vy=6.8
+ if((code==='KeyE'||code==='KeyF')&&events.input(code))return
  if(code==='KeyE')use()
  if(code==='KeyF')talk()
  if(code==='KeyG')release(false)
