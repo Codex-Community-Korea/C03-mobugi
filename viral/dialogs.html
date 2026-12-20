@@ -1,0 +1,48 @@
+<dialog id="eveName" aria-labelledby="eveQuestion">
+  <form method="dialog" autocomplete="off">
+    <div class="eve-sorry">“아까 눈사람 부숴서 미안해.”</div>
+    <div class="eve-note">
+      <svg aria-hidden="true"><use href="#holly"/></svg>
+      <div class="eve-voice">눈사람을 만들던 아이</div>
+      <label for="eveInput" id="eveQuestion">그래서 아저씨 이름은 뭐예요?</label>
+      <div class="eve-fields">
+        <input id="eveInput" placeholder="이름 또는 별명" aria-describedby="eveDetail"
+          maxlength="12" enterkeyhint="done" autocapitalize="off" autocomplete="off">
+        <button type="submit" class="eve-submit">대답하기</button>
+      </div>
+      <div id="eveDetail">비워 두면 ‘아저씨’로 기억할게요.</div>
+    </div>
+  </form>
+</dialog>
+<dialog id="eveStudio" aria-label="크리스마스 사진관">
+  <div class="eve-layout">
+    <div class="eve-preview">
+      <img id="evePrint" hidden>
+      <span id="eveLoading">사진을 인화하고 있어요…</span>
+    </div>
+    <div class="eve-tools">
+      <div class="eve-heading">
+        <h2>성탄 사진관</h2>
+        <button id="eveClose" aria-label="사진관 닫기" autofocus>닫기 <span aria-hidden="true">×</span></button>
+      </div>
+      <div class="eve-choices" role="group" aria-label="사진 선택">
+        <button id="eveCard" aria-pressed="true">인성 검사</button>
+        <button id="eveStrip" aria-pressed="false">크리스마스 네컷</button>
+      </div>
+      <div class="eve-accessory">
+        <div id="eveColors" role="group" aria-label="네컷 포장지" hidden>
+          <button aria-label="체리 레드" data-color="#ab2334" aria-pressed="true"></button>
+          <button aria-label="트리 그린" data-color="#145341" aria-pressed="false"></button>
+          <button aria-label="겨울밤" data-color="#233965" aria-pressed="false"></button>
+        </div>
+        <div id="eveHint"></div>
+      </div>
+      <div class="eve-actions">
+        <a id="eveSave" aria-disabled="true">이미지 저장</a>
+        <button id="eveShare" hidden>공유하기</button>
+      </div>
+      <button id="eveLink">게임 링크 복사</button>
+      <div id="eveStatus" role="status"></div>
+    </div>
+  </div>
+</dialog>
