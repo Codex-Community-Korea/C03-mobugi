@@ -17,6 +17,7 @@
   --shadow:0 2px 1px #101726, 0 0 6px #101726;
 }
 * { box-sizing:border-box; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent }
+html,body { touch-action:manipulation; overscroll-behavior:none }
 body { margin:0; overflow:hidden; background:#10172c; color:var(--cream); font:600 15px/1.4 "Apple SD Gothic Neo","Malgun Gothic",sans-serif }
 canvas,section { position:fixed; inset:0; touch-action:none }
 section { pointer-events:none }
@@ -26,7 +27,7 @@ button {
 }
 button:focus-visible { outline:3px solid #ffcc54; outline-offset:4px }
 button:active { translate:0 2px }
-[hidden],#toast:empty,#hint:empty,#narrative:empty { display:none!important }
+[hidden],#toast:empty,#narrative:empty { display:none!important }
 .symbols { position:absolute; pointer-events:none }
 .icon { width:1.25em; height:1.25em; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 kbd {
@@ -78,23 +79,24 @@ kbd {
   color:var(--gold); word-spacing:.1em;
 }
 #caption p span:last-child::before { content:""; display:inline-block; vertical-align:middle; width:.25em; height:.25em; margin:0 .68em .14em .44em; background:currentColor; border-radius:50% }
-#choice,#hint,#onstage,#toast {
+#choice,#onstage,#toast {
   position:absolute; left:50%; transform:translateX(-50%); text-align:center; width:max-content;
 }
 #choice { bottom:var(--bottom) }
 #walking { margin-top:15px; font:400 clamp(15px,1.35vw,20px)/1.2 var(--display); text-shadow:var(--shadow) }
 #smash[hidden] + #walking { padding:10px 14px; background:#111e2cdb; border-radius:5px }
-#exploreKeys,#pauseKey,#mouseGuide,#acts {
+#exploreKeys,#pauseKey,#mouseGuide {
   display:flex; align-items:center; gap:9px; position:absolute; bottom:var(--bottom); font-size:14px; text-shadow:var(--shadow)
 }
-#exploreKeys,#acts { left:var(--edge) }
+#exploreKeys { left:var(--edge) }
 #pauseKey,#mouseGuide { right:var(--edge) }
 #exploreKeys .icon { margin-left:10px }
 .smalltalk {
   position:absolute; top:0; left:0; white-space:nowrap; padding:.48em .84em;
   border-radius:49% 43% 45% 38% / 35% 45% 42% 50%;
   color:var(--ink); background:var(--cream); font:400 clamp(15px,1.4vw,21px)/1.16 var(--display);
-  filter:drop-shadow(0 2px 0 #273041) drop-shadow(0 2px 3px #1710296b);
+  text-shadow:none;
+  box-shadow:0 2px 0 #273041,0 4px 6px #1710296b;
 }
 .smalltalk::after {
   content:""; position:absolute; bottom:-7px; left:calc(50% - 6px + var(--tail,0px));
@@ -153,26 +155,25 @@ header b { font-weight:inherit }
 }
 #dot { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border-radius:50%; border:1px solid #222b; width:7px; height:7px; background:white }
 #flash { position:absolute; inset:0; box-shadow:inset 0 0 15vw #ff001d; opacity:0 }
-#toast,#onstage,#hint {
+#toast,#onstage {
   font:400 19px/1.38 var(--display); background:#0e1b29ec; padding:10px 18px;
-  border-radius:5px; white-space:pre-line; word-break:keep-all;
+  border-radius:5px; white-space:pre-line; word-break:keep-all; text-shadow:none;
 }
-#toast { top:23%; max-width:42vw }
-#hint,#onstage { bottom:var(--bottom); display:flex; align-items:center; justify-content:center; gap:16px }
-#hint span { white-space:nowrap }
-#hint kbd { vertical-align:2px; margin-right:4px }
-#acts { gap:6px }
-#acts button {
-  display:flex; align-items:center; gap:.5em; min-height:46px; padding:0 .5em;
-  font:400 18px/1 var(--display); border-radius:5px; text-shadow:var(--shadow);
+#toast { top:23%; max-width:42vw; z-index:10; pointer-events:none }
+/* Dialogue follows its speaker, above the quest card, photos and street chatter. */
+#hud #toast.dialogue {
+  position:absolute; top:var(--speech-y); left:var(--speech-x); margin:0;
+  transform:translate(-50%,-100%); max-width:min(90vw,440px); border-radius:18px;
+  color:var(--ink); background:var(--cream); box-shadow:0 3px 0 #8f6440,0 6px 12px #10172655;
 }
-@media (hover:hover) { #acts button:hover { background:var(--red) } }
-#acts button:active { background:var(--red) }
-#acts #beg.scarf { padding:0 1.6em; border:0; background:none; box-shadow:none; font-size:18px }
-#acts #beg.scarf kbd { display:inline-grid }
+#toast.dialogue::after {
+  content:""; position:absolute; left:calc(50% + var(--tail) - 8px); top:100%;
+  border:8px solid transparent; border-top:12px solid var(--cream); border-bottom:0;
+}
+#onstage { bottom:var(--bottom); display:flex; align-items:center; justify-content:center; gap:16px }
 #mouseGuide { min-height:46px }
 #mouseGuide span { margin-left:8px }
-#touch,#prologue #stick,#onstage,.performing :is(#acts,#hint,#dot,#mouseGuide) { display:none }
+#touch,#prologue #stick,#onstage,.performing :is(#dot,#mouseGuide) { display:none }
 .performing #onstage { display:block; overflow:hidden }
 #progress { position:absolute; left:0; bottom:0; height:4px; background:var(--gold) }
 
@@ -214,13 +215,10 @@ header b { font-weight:inherit }
 @media (max-width:1050px) {
   #mouseGuide,#pauseKey { display:none }
   #exploreKeys { font-size:12px }
-  #acts { gap:0 }
-  #acts button { font-size:16px }
   #toast { max-width:38vw }
   #episode { width:233px; padding:13px }
   #eventName { font-size:21px }
   #request { font-size:13px }
-  #hint { bottom:calc(var(--bottom) + 46px) }
 }
 @media (max-width:800px),(max-height:520px) {
   :root { --edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right)); --top:max(12px,env(safe-area-inset-top)); --bottom:max(12px,env(safe-area-inset-bottom)) }
@@ -237,7 +235,7 @@ header b { font-weight:inherit }
   #episode::before { height:10px; top:-5px; width:48px; left:calc(50% - 24px) }
   #eventName { margin:4px 0 2px; font-size:18px }
   .sender { font-size:14px }
-  #toast,#hint,#onstage { padding:7px 12px; font-size:16px }
+  #toast,#onstage { padding:7px 12px; font-size:16px }
   #toast { top:33%; max-width:62vw }
   #mouseGuide,#pauseKey { display:none }
   #waypoint { font-size:14px }
@@ -252,12 +250,10 @@ header b { font-weight:inherit }
     position:relative; margin:calc(var(--top) + 78px) 0 0 auto; top:auto;
     width:52vw; padding:9px 10px; transform:rotate(.6deg);
   }
-  #episode:not([hidden]) ~ #toast { position:relative; top:auto; margin-top:14px }
+  #episode:not([hidden]) ~ #toast:not(.dialogue) { position:relative; top:auto; margin-top:14px }
   #eventName { font-size:17px }
   #request { font-size:12px; line-height:1.35 }
-  #toast { top:30%; max-width:90vw }
-  #hint { flex-wrap:wrap; gap:5px 12px; max-width:92vw }
-  #acts { left:50%; transform:translateX(-50%) }
+  #toast { top:calc(var(--top) + 78px); max-width:90vw }
   .smalltalk { font-size:13px }
   #menu { padding:20px 4vw; background:#08132894 }
   #menu article { padding:28px 20px 24px }
@@ -280,17 +276,18 @@ header b { font-weight:inherit }
   #episode { padding:8px }
 }
 @media (pointer:coarse) {
-  #menu #guide,#exploreKeys,#pauseKey,#mouseGuide,#smash kbd,#acts kbd { display:none }
+  #menu #guide,#exploreKeys,#pauseKey,#mouseGuide,#smash kbd { display:none }
   :root { --pad:clamp(90px,13vh,112px); --base:max(6vh,env(safe-area-inset-bottom)); --tap:54px }
   #touch {
     position:absolute; display:grid; gap:8px; grid-template-columns:repeat(2,var(--tap));
     bottom:var(--base); right:var(--edge);
   }
-  #touch button,#stick,#acts button {
+  #touch button,#stick {
     border:1.5px solid #fffbde99; background:#0e1f2dd9; box-shadow:0 3px 0 #0c142570;
     font:400 14px/1.05 var(--display);
   }
   #touch button { border-radius:50%; width:var(--tap); height:var(--tap); display:grid; align-content:center; justify-items:center; gap:2px }
+  #touch #talk.ready { color:var(--ink); background:var(--gold); border-color:var(--cream); box-shadow:0 0 12px #ffc44c88 }
   #touch button:last-child { grid-column:2; color:#fff5df; background:#98202de6 }
   #touch .icon { width:1.42em; height:1.42em }
   #stick,#prologue[data-phase="explore"] #stick {
@@ -299,10 +296,8 @@ header b { font-weight:inherit }
     bottom:var(--base); background:#0b182868; box-shadow:inset 0 0 0 5px #fcf5d81c;
   }
   #thumb { width:42%; height:42%; border-radius:50%; background:#fff5d9df; box-shadow:0 3px 4px #1124 }
-  #acts { left:var(--edge); transform:none; bottom:calc(var(--base) + var(--pad) + 16px); gap:4px }
-  #acts button { min-width:44px; min-height:44px; border-radius:8px; padding:0 6px; justify-content:center }
-  #touch button:active,#acts button:active { background:var(--cream); color:var(--ink); text-shadow:none }
-  #hint,#onstage { bottom:calc(var(--base) + 3 * var(--tap) + 34px); max-width:90vw }
+  #touch button:active { background:var(--cream); color:var(--ink); text-shadow:none }
+  #onstage { bottom:calc(var(--base) + 3 * var(--tap) + 34px); max-width:90vw }
   #choice { bottom:calc(var(--base) + var(--pad) / 2 - 40px) }
   #smash { font-size:19px }
 }
@@ -323,9 +318,7 @@ header b { font-weight:inherit }
   #eventName { font-size:16px; margin:2px 0 }
   #request { font-size:12px; line-height:1.25 }
   #toast { top:28%; max-width:34vw; font-size:14px }
-  #hint,#onstage { bottom:calc(var(--bottom) + 48px); max-width:50vw; font-size:14px }
-  #onstage { bottom:var(--bottom) }
-  #acts { left:50%; bottom:var(--bottom); transform:translateX(-50%) }
+  #onstage { bottom:var(--bottom); max-width:50vw; font-size:14px }
   #touch { gap:5px }
   #touch button { font-size:12px }
   #menu { padding:10px 5vw }
@@ -413,7 +406,6 @@ header b { font-weight:inherit }
   #closeShop { min-height:34px; font-size:15px }
 }
 @media (max-height:520px) and (orientation:landscape) {
-  #hint,#onstage { bottom:calc(var(--bottom) + 48px) }
   #counter { max-height:95vh }
   #rack button { min-height:36px }
   #mirror span { top:96%; font-size:13px }
@@ -425,10 +417,10 @@ header b { font-weight:inherit }
 #aura.full{border-color:#ffffff80;box-shadow:0 1px 15px #b887ff80}
 #aura.full #auraFill{background:linear-gradient(90deg,#ff5269,#ffa72f,#ffeb65,#49df97,#4fdfff,#6570ff,#de77ff)}
 #aura.full #auraValue{color:white}
-#hud.finale :is(#hint,#acts,#dot,#touch){display:none!important}
-#hud.knocked :is(#hint,#acts,#dot){display:none}
+#hud.finale :is(#dot,#touch){display:none!important}
+#hud.knocked #dot{display:none}
 #hud.knocked #touch button:not([data-key=Escape]){opacity:.35}
-#hud.finale #toast{top:19%}
+#hud.finale #toast:not(.dialogue){top:19%}
 #prologue.encore #walking{visibility:hidden}
 #prologue.encore #choice{bottom:max(4vh,env(safe-area-inset-bottom))}
 #keepsake{
@@ -513,19 +505,17 @@ header b { font-weight:inherit }
 #cancelPhoto { background:#0e2637c9; padding:13px; border-radius:6px; font:18px var(--display) }
 #snapshot { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%) rotate(-4deg); background:var(--paper); padding:10px; margin:0; color:var(--pine); text-shadow:none; font:18px var(--display); text-align:center; box-shadow:0 12px 40px #051425b0 }
 #snapshot img { display:block; max-height:54vh; max-width:65vw; margin-bottom:8px }
-#hud[data-mode="camera"] :is(header,#episode,#hint,#mouseGuide,#touch,#acts,#buskerTag,#dot),
-#hud:is([data-mode="gather"],[data-mode="fight"],[data-mode="chase"]) #acts,
+#hud[data-mode="camera"] :is(header,#episode,#mouseGuide,#buskerTag,#dot),
 #hud[data-mode="lighting"] > :not(#toast,#scorePop),
 #hud.finale > :not(#toast),
 #prologue.encore :is(#exploreKeys,#pauseKey) { display:none }
 #hud[data-mode="camera"] #toast { top:15% }
 #buskerTag { pointer-events:none }
-#hud[data-mode="fight"] #touch :is([data-key="KeyE"],[data-key="KeyF"]) { visibility:hidden }
+#hud:is([data-mode="gather"],[data-mode="fight"],[data-mode="chase"]) :is(#talk,#beg,#mouseGuide) { visibility:hidden }
 #postcard dl,#postcard button,#savePhoto { font-family:var(--display) }
 @media(max-width:800px) {
   #openShop { font-size:16px; padding:0 10px; height:40px }
   #wallet { font-size:16px }
-  #hint span { white-space:normal }
 }
 @media(max-width:420px) {
   #openShop { padding:0 8px; font-size:14px }
@@ -540,7 +530,15 @@ header b { font-weight:inherit }
 }
 @media (pointer:coarse) and (orientation:portrait){
   #counter { max-height:63dvh }
-  #hint,#onstage { bottom:calc(var(--base) + var(--pad) + 70px) }
+  #onstage { bottom:calc(var(--base) + var(--pad) + 70px) }
 }
 
 #defeat { position:fixed; top:16%; width:100%; text-align:center; font:clamp(32px,6vw,74px) var(--display); color:#ffdfab; -webkit-text-stroke:.12em #7b142b; paint-order:stroke fill; transform:rotate(-5deg); pointer-events:none }
+
+@media (pointer:coarse) {
+  #hud[data-mode="camera"] #touch > :not(#talk) { visibility:hidden }
+  #hud[data-mode="camera"] #shutter { display:none }
+  #hud[data-mode="camera"] #viewfinder { justify-content:flex-end; padding-right:calc(2 * var(--tap) + 12px) }
+  #talkLabel { white-space:nowrap }
+  #talk.jar #talkLabel { font-size:.81em }
+}

@@ -1,12 +1,12 @@
 import {T,part,group} from './world.js'
-import {outfitAt} from './rules.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const oval=new T.SphereGeometry(1,20,12)
 const round=new RoundedBoxGeometry(1,1,1,2,.18)
 const tube=new T.CylinderGeometry(1,1,1,32)
 const cream=0xfff1ca,gold=0xffbc37,red=0xc51c3a,night=0x122648
-const colors=[night,0x26b9ab,red,night,0x472271,0x482776]
+const colors={street:night,mint:0x26b9ab,winter:red,captain:night,royal:0x472271,rainbow:0x482776}
+const dyes={berry:0xff81ac,ice:0x82ceff,rudolph:0x148558,santa:0xf01420}
 const shape=new T.Shape()
 for(let i=0;i<10;i++){
   const a=i*Math.PI/5,r=i%2?.43:1
@@ -39,12 +39,14 @@ function regalia(head,chest,rig){
   }
   for(const s of [-1,1]){
     part(scarf,0,.119+s*.029,0,.197,.055,.19,s<0?0x932339:red,oval)
-    part(cape,s*.194,.073,-.024,.126,.049,.172,gold,oval)
-    part(cape,s*.188,.099,-.022,.11,.039,.144,cream,oval)
+    // The procedural jacket is wider and thicker than the fitted one.
+    const shoulder=s*(rig?.194:.292),height=rig?.073:.155
+    part(cape,shoulder,height,-.024,.126,.049,.172,gold,oval)
+    part(cape,shoulder-s*.006,height+.026,-.022,.11,.039,.144,cream,oval)
   }
   part(scarf,-.126,-.038,.16,.085,.31,.04,red,round).rotation.z=-.22
   part(scarf,-.151,-.15,.16,.09,.025,.044,cream,round).rotation.z=-.22
-  part(cape,0,.093,.164,.055,.055,.055,gold,star,true)
+  part(cape,0,.093,rig?.164:.215,.055,.055,.055,gold,star,true)
   // Flared velvet with a pleated hem, two gold borders and a raised star.
   const cloth=new T.PlaneGeometry(1,1,36,32)
   const pos=cloth.attributes.position,colors=[]
@@ -63,12 +65,12 @@ function regalia(head,chest,rig){
   cape.add(velvet)
   const crest=part(cape,0,-.31,-.295,.131,.131,.131,gold,star,true)
   crest.rotation.set(-.18,Math.PI,0)
-  return (level,t,speed)=>{
-    hat.visible=level===2
-    scarf.visible=level===2
-    cape.visible=level>=3
+  return (outfit,t,speed)=>{
+    hat.visible=scarf.visible=outfit==='winter'
+    crown.visible=outfit==='royal'||outfit==='rainbow'
+    cape.visible=outfit==='captain'||crown.visible
     cape.rotation.x=.03*Math.sin(3*t)+.043*speed
-    crown.visible=level>=4
+    return cape.visible
   }
 }
 
@@ -89,9 +91,9 @@ function streetClothes(hero){
     part(leg,0,-.326,0,.23,.859,.29,night,round)
     part(leg,0,-.747,.045,.2,.162,.332,cream,round)
   }
-  return (level,color)=>{
+  return (dressed,color)=>{
     suit.children[0].material.color.setHex(color)
-    for(const item of parts)item.visible=level>0
+    for(const item of parts)item.visible=dressed
   }
 }
 
@@ -106,20 +108,20 @@ export function wardrobe(hero,pack,rig){
   const body=rig?.getObjectByName('Boxer briefs')
   const jacket=fitted.find(o=>/Hoody/.test(o.name))
   const originalMap=jacket?.material.map
-  const pieces={berry:group(head),ice:group(head),forest:group(head),santa:group(head)}
+  const pieces={berry:group(head),ice:group(head),rudolph:group(head),santa:group(head)}
+  pieces.rudolph.name='Rudolph antlers'
   const radius=rig?.116:.185,top=rig?.197:.18
-  const dyes={berry:0xff81ac,ice:0x82ceff,forest:0x148558,santa:0xf01420}
   for(const side of [-1,1]){
     part(pieces.berry,side*radius,.06,0,.047,.076,.069,0xff93b8,oval)
     part(pieces.berry,side*radius,.06,0,.053,.052,.052,cream,oval)
-    const horn=group(pieces.forest)
+    const horn=group(pieces.rudolph)
     horn.position.set(side*radius*.65,top,0)
     horn.rotation.z=-side*.32
     part(horn,0,.095,0,.024,.143,.025,0xae6e3c,oval)
     for(const sign of [-1,1])part(horn,sign*.032,.112+sign*.031,0,.019,.078,.018,0xc38645,oval).rotation.z=-sign*.6
   }
   part(pieces.berry,0,top,0,radius,.086,radius,0xea739c,oval)
-  part(pieces.forest,0,top,0,radius,.081,radius,dyes.forest,oval)
+  part(pieces.rudolph,0,top,0,radius,.081,radius,dyes.rudolph,oval)
   part(pieces.ice,0,top,0,radius,.087,radius,cream,oval)
   part(pieces.ice,0,top+.12,0,.049,.049,.049,dyes.ice,oval)
   part(pieces.ice,0,top-.016,0,radius*1.04,.051,radius*1.03,dyes.ice,tube)
@@ -137,27 +139,27 @@ export function wardrobe(hero,pack,rig){
   part(bag,0,.114,-.27,.11,.042,.12,gold,tube)
   part(bag,0,-.15,-.51,.086,.086,.064,gold,star,true)
   let previous,t=0
-  return (aura,dt,speed)=>{
-    const outfit=hero.delivering?'santa':hero.outfit||'auto'
-    const level=outfit==='auto'?outfitAt(aura):1
-    const color=dyes[outfit]??colors[level]
+  return (outfit,dt,speed)=>{
     t+=dt
-    accessories(level,t,speed)
-    if(previous===level+outfit)return
-    previous=level+outfit
+    const caped=accessories(outfit,t,speed)
+    if(previous===outfit)return
+    previous=outfit
+    const dressed=outfit!=='street'
+    const color=dyes[outfit]??colors[outfit]
     for(const [id,node] of Object.entries(pieces))node.visible=outfit===id
-    bag.visible=trim.visible=hero.delivering===true
-    basic?.(level,color)
-    if(pack)pack.visible=level<3&&!hero.delivering
-    for(const part of j?.Head.children||[])if(part.isMesh)part.visible=level<2&&outfit==='auto'
-    if(body)body.visible=level===0
-    for(const o of fitted)o.visible=!hero.underwear||level>0
+    bag.visible=trim.visible=outfit==='santa'
+    basic?.(dressed,color)
+    if(pack)pack.visible=!caped&&!bag.visible
+    for(const part of j?.Head.children||[])if(part.isMesh)part.visible=!dressed||outfit==='mint'
+    if(body)body.visible=!dressed
+    for(const o of fitted)o.visible=!hero.underwear||dressed
     if(jacket){
-      jacket.material.map=outfit==='auto'?originalMap:null
+      const dyed=outfit in dyes
+      jacket.material.map=dyed?null:originalMap
       jacket.material.needsUpdate=true
-      jacket.material.color.setHex(level?color:0x65cbc5)
-      jacket.material.emissive.setHex(level?color:0x184244)
-      jacket.material.emissiveIntensity=outfit==='auto'?(level?.33:.58):.14
+      jacket.material.color.setHex(dressed?color:0x65cbc5)
+      jacket.material.emissive.setHex(dressed?color:0x184244)
+      jacket.material.emissiveIntensity=dyed?.14:dressed?.33:.58
     }
   }
 }

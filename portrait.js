@@ -1,6 +1,7 @@
 import {T,cam,renderer,scene,clearWires,halos,part} from './world.js'
 import {pointBone} from './smalltalk.js'
 import {maxAura} from './rules.js'
+import {snowman} from './snowman.js'
 
 const {lerp,smoothstep:ease}=T.MathUtils
 const photoWidth=1600,photoHeight=1000,photoFov=48
@@ -167,7 +168,9 @@ function cover(snow,t){
   snow.hat.rotation.z=-.115+(1-fall)*.56
 }
 
-export function snowPortrait({set,snow,child,hero,bystanders,charge,sound,rustle,impact,begin,finish}){
+export function snowPortrait({set,child,hero,bystanders,charge,sound,rustle,impact,begin,finish}){
+  const snow=snowman(set)
+  snow.figure.visible=false
   const center=set.position.z
   const guests=positions(bystanders,center)
   const flakes=handfuls(set,guests)
@@ -223,9 +226,9 @@ export function snowPortrait({set,snow,child,hero,bystanders,charge,sound,rustle
       }
       for(const g of guests)moveGuest(g,time,center,dt)
     }
-    const step=ease(time,.4,1.29)
+    const step=ease(time,.04,1.03)
     child.root.position.set(lerp(childStart.x,-.83,step),0,lerp(childStart.z,.98,step)-.47*wide)
-    child.root.rotation.y=lerp(1.96,0,wide)
+    child.root.rotation.y=lerp(0,1.96,step)*(1-wide)
     child.pose(time,false,step>0&&step<1)
     child.head.rotation.x=lerp(-.54,-.13,wide)
     child.arms[0].rotation.z=-wide*(2.56+.34*Math.sin(time*6))

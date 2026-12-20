@@ -85,7 +85,8 @@ try{
     assert(await page.evaluate(value=>{
       const h=test.hero,rig=h.root.getObjectByName('Hero-david')
       return h.root.scale.y<=1.01&&(!rig||rig.getObjectByName('Ch28_Hoody').visible===(value>=30))&&
-       (rig||h.root).getObjectByName('Embroidered cape').parent.visible===(value>=450)
+       (rig||h.root).getObjectByName('Rudolph antlers').visible===(value>=450&&value<750)&&
+       (rig||h.root).getObjectByName('Embroidered cape').parent.visible===(value>=750)
     },score))
   }
   await page.evaluate(()=>{

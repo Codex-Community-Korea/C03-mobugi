@@ -2,6 +2,10 @@ import * as T from 'three'
 import {streetHero} from './street-hero.js'
 import {fitClothes} from './muscles.js'
 import {part} from './world.js'
+import {pointBone} from './smalltalk.js'
+import {santaBeard,santaCoat} from './santa.js'
+import {dressResident} from './winter-clothes.js'
+import {straightHair,hairMaterial} from './straight-hair.js'
 
 // Optional local game assets. A fresh public checkout retains the procedural cast.
 const files=import.meta.glob('./local-cast/*.bin',{query:'?url',import:'default',eager:true})
@@ -18,7 +22,8 @@ async function prepare(key,motions){
    const map=await loader.loadAsync(base)
    map.colorSpace=T.SRGBColorSpace
    textures[id]={map}
-   if(alpha)Object.assign(textures[id],{alphaMap:await loader.loadAsync(alpha),alphaTest:.36,side:T.DoubleSide})
+   if(alpha)Object.assign(textures[id],{alphaTest:.36,side:T.DoubleSide})
+   if(alpha&&alpha!=='embedded')textures[id].alphaMap=await loader.loadAsync(alpha)
  }))
  const geometry=new T.BufferGeometryLoader()
  const pieces=parts.map(([name,slot,data])=>[name,textures[slot],geometry.parse(data)])
@@ -29,7 +34,7 @@ async function prepare(key,motions){
    for(let i=1;i<pos.values.length;i+=3)pos.values[i]*=bones[0][2][1]
    clips[name]=clip
  }
- return {bones,pieces,clips,key}
+ return {bones,pieces,clips,key,haircuts:[]}
 }
 function uniform(joints,n,santa){
  const head=joints.Head
@@ -41,28 +46,21 @@ function uniform(joints,n,santa){
    part(head,0,25.5,4,3.35,3.35,3.35,white,sphere)
    part(joints.Neck,0,1,1,14,5.5,14,0xbe2132,sphere)
    part(joints.Neck,9,-10,-12,6,24,2.6,0xba1f2f).rotation.z=.24
- }else if(n.type==='여자친구'){
-   const hair=0x3a1f28,pink=0xf77ba2
-   part(head,0,9,3,10.6,13,10,0xffcfb2,sphere)
-   part(head,0,18,2,11.4,7.2,11,hair,sphere)
-   part(head,-3,16,11,7,3,2.6,hair,sphere).rotation.z=.29
-   part(head,5.5,16,10,5.3,3.3,2.6,hair,sphere).rotation.z=-.43
-   part(head,0,4.2,12.5,1.6,.46,.32,0xab3c46,sphere)
-   part(head,0,7.2,12.7,.63,.82,.62,0xf4ad91,sphere)
-   for(const side of [-1,1]){
-     part(head,side*3.78,9.2,12.4,.82,1.14,.48,0x321c29,sphere)
-     part(head,side*3.78-.14,9.6,12.8,.26,.31,.15,white,sphere)
-     part(head,side*4,11.8,12.1,1.73,.33,.4,hair,sphere).rotation.z=-side*.13
-     part(head,side*5.12,6.9,11.64,1.41,.73,.36,0xeb948c,sphere)
+ }else if(n.woman){
+   const {cut,coat,trim}=n.woman
+   if(n.cop){
+     part(head,0,18.6,1,10.3,5.3,11.8,blue,sphere)
+     part(head,0,15.5,10,9.7,1,8.5,0x11121d,sphere)
+     part(head,0,18,12.6,1.9,1.9,.6,0xffca4a,sphere)
+   }else if(cut==='braid'||n.type==='여자친구'){
+     const wool=n.type==='여자친구'?coat:trim
+     part(head,0,18.8,2.5,11.4,6.8,13.6,wool,sphere)
+     part(head,0,15,2.5,11.8,3.2,14.1,white,new T.CylinderGeometry(.96,1,1,24))
+     part(head,0,25.7,2.5,3.2,3.2,3.2,white,sphere)
+   }else if(cut==='bob'){
+     for(const side of [-1,1])part(head,side*9.3,8,1,2.7,4.8,4.5,trim,sphere)
+     part(head,0,10,0,1,1,1,trim,new T.TorusGeometry(9.8,.85,6,20,Math.PI))
    }
-   part(head,0,3,-4,11.2,20,7,hair,sphere)
-   for(const side of [-1,1]){
-     part(head,side*8.5,3,4,2.7,16,4,hair,sphere)
-     part(head,side*10,9,4,3.3,5.7,5.6,white,sphere)
-     part(head,side*12,9,4,2.1,4,4,pink,sphere)
-     part(head,side*3,22,-3,4,3,3,pink,sphere).rotation.z=-side*.42
-   }
-   part(joints.Neck,0,1,0,15,6,14,white,sphere)
  }else if(n.i===3){
    part(head,0,17,4,10.8,8,11.7,0xde324e,sphere)
    part(head,0,25,4,3.4,3.4,3.4,white,sphere)
@@ -76,6 +74,7 @@ function uniform(joints,n,santa){
    part(head,0,14.8,4,11.4,3,12.4,white,new T.CylinderGeometry(.94,1,1.6,24))
    part(head,13,35,4,3.6,3.6,3.6,white,sphere)
    part(joints.Neck,0,2,2,13,4,12,white,sphere)
+   if(n.type==='산타 대장')return santaCoat(joints)
    part(joints.Spine,0,0,0,18,7,14,0x221c20,new T.CylinderGeometry(.95,1,1,28))
    part(joints.Spine,0,0,14,8,6,1.5,0xe8ae3d)
    for(let side of ['Left','Right'])part(joints[side+'Hand'],0,0,0,6,4,5,white,sphere)
@@ -99,7 +98,7 @@ function uniform(joints,n,santa){
    part(joints.Neck,0,-.9,1,15,5,14,0x8d2020,sphere)
  }
 }
-function install(n,{bones,pieces,clips,key}){
+function install(n,{bones,pieces,clips,key,haircuts}){
  const rig=new T.Group()
  const joints={},list=[]
  for(const [name,parent,pos,q] of bones){
@@ -110,12 +109,14 @@ function install(n,{bones,pieces,clips,key}){
  }
  rig.updateMatrixWorld(true)
  const skeleton=new T.Skeleton(list)
- const santa=n.type.includes('산타')
+ const santa=n.type.includes('산타'),boss=n.type==='산타 대장'
  for(const [name,texture,geo] of pieces){
-   if(!n.underwear&&/Hair/.test(name)&&(n.type==='여자친구'||santa||n.cop||n.type==='연인'||n.type==='성가대'||n.i===3||n.i%2===0))continue
+   if(!n.underwear&&!n.woman&&/Hair/.test(name)&&(santa||n.cop||n.type==='연인'||n.type==='성가대'||n.i===3||n.i%2===0))continue
    const clothes=/Shirt|Hoody|Suit/.test(name)
-   const tint=n.type==='여자친구'?0xff7ea7:n.isPlayer?0x65cbc5:n.i===3?0xff6581:n.i===7?0xb9d8fd:n.cop?0x4888ef:[0x89b7ee,0xd69b6f,0x6baf9a,0xf3d7b8][n.i%4]
-   const mat=new T.MeshStandardMaterial({...texture,roughness:.86,color:clothes?tint:0xffffff})
+   if(n.woman&&(clothes||/Shoes|Heels/.test(name)))continue
+   const tint=n.isPlayer?0x65cbc5:n.i===3?0xff6581:n.i===7?0xb9d8fd:n.cop?0x4888ef:[0x89b7ee,0xd69b6f,0x6baf9a,0xf3d7b8][n.i%4]
+   const straight=n.woman?.straight&&/Hair/.test(name)
+   const mat=straight?hairMaterial:new T.MeshStandardMaterial({...texture,roughness:.86,color:clothes?tint:0xffffff})
    if(/Body/.test(name)){
      mat.emissiveMap=texture.map
      mat.emissive.set(0xffdec1)
@@ -134,26 +135,34 @@ function install(n,{bones,pieces,clips,key}){
          diffuseColor.rgb=vec3(.91,.012,.025)*shade;`)
      }
    }
-   if(n.type==='여자친구'&&clothes){
-     mat.emissive.setHex(0xbc295c)
-     mat.emissiveIntensity=.53
-     mat.map=null
+   if(boss&&/Pants/.test(name)){
+     mat.color.set(0xb41221)
+     mat.emissive.set(0x860d16)
+     mat.emissiveIntensity=.5
+   }
+   if(key==='kate'&&!straight&&/Hair/.test(name)){
+     mat.alphaTest=.24
+     mat.color.setHex(0xe2c294)
+   }
+   if(n.woman&&/Pants/.test(name)){
+     mat.color.setHex(n.woman.pants)
+     // Tint the winter palette while keeping the weave and folds of the FBX.
+     mat.onBeforeCompile=shader=>{
+       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+         vec3 fabric=texture2D(map,vMapUv).rgb;
+         diffuseColor.rgb*=.24+4.2*dot(fabric,vec3(.3,.6,.1));`)
+     }
    }
    const fitted=n.isPlayer&&/Hoody|Pants/.test(name)
-   const mesh=new T.SkinnedMesh(fitted?fitClothes(geo,/Pants/.test(name)):geo,mat)
-   if(n.type==='여자친구'&&/Body/.test(name)){
-     const keep=[]
-     for(let k=0;k<geo.index.count;k+=3){
-       const tri=geo.index.array.subarray(k,k+3)
-       if(tri.every(i=>geo.attributes.position.getY(i)<154))keep.push(...tri)
-     }
-     mesh.geometry=geo.clone()
-     mesh.geometry.setIndex(keep)
-     mat.map=mat.emissiveMap=null
-     mat.color.setHex(0xffcfb2)
+   let geometry=fitted?fitClothes(geo,/Pants/.test(name)):geo
+   if(straight){
+     const variant=n.i%3
+     const padded=['puffer','parka'].includes(n.woman.kind)
+     geometry=haircuts[variant+(padded?3:0)]??=straightHair(skeleton,variant,padded)
    }
-   if(n.underwear&&/Body/.test(name)){
-     // Remove the ankle stubs inside the FBX sneakers, leaving the face and hands.
+   const mesh=new T.SkinnedMesh(geometry,mat)
+   if((n.underwear||n.woman)&&/Body/.test(name)){
+     // Keep the face and hands. The new feet or boots replace the shoe inserts.
      mesh.geometry=geo.clone()
      mesh.geometry.setIndex(Array.from(geo.index.array).filter(i=>geo.attributes.position.getY(i)>120))
    }
@@ -164,10 +173,12 @@ function install(n,{bones,pieces,clips,key}){
  if(n.underwear)rig.add(streetHero(skeleton))
  else{
    uniform(joints,n,santa)
-   if(n.type==='산타 대장'){
+   if(n.woman)dressResident(n.woman,rig,null,skeleton)
+   if(boss){
      const spare=streetHero(skeleton)
      const suit=rig.children.filter(m=>m.isMesh&&!/Body/.test(m.name))
-     rig.traverse(obj=>{if(obj.parent?.isBone&&obj.isMesh)suit.push(obj)})
+     rig.traverse(obj=>{if(obj.isMesh&&!obj.isSkinnedMesh)suit.push(obj)})
+     santaBeard(joints.Head)
      rig.add(spare)
      n.strip=lost=>{
        spare.visible=lost
@@ -176,14 +187,16 @@ function install(n,{bones,pieces,clips,key}){
      n.strip(false)
    }
  }
- rig.scale.setScalar(.01)
+ if(boss)rig.scale.set(.0123,.01,.012)
+ else rig.scale.setScalar(.01)
  rig.name=n.isPlayer?'Hero-'+key:n.type==='여자친구'?'Companion-'+key:'Mixamo-'+key
  n.joints=joints
  if(n.isPlayer)n.equipRig(joints,rig)
  const mixer=new T.AnimationMixer(rig)
  const actions={}
  for(const [name,clip] of Object.entries(clips)){
-   if(name==='busk'?n.i===3:name!=='beg'||n.isPlayer)actions[name]=mixer.clipAction(clip)
+   if((name==='busk'&&n.i!==3)||(name==='beg'&&!n.isPlayer)||(name==='dance'&&n.isPlayer))continue
+   actions[name]=mixer.clipAction(clip)
  }
  // Mixer bindings can skip unchanged tracks. Restore the base pose before
  // layering procedural jump, crouch or sprint offsets again.
@@ -246,6 +259,17 @@ function install(n,{bones,pieces,clips,key}){
    mixer.update(dt)
    for(const [bone,q] of layered)q.copy(bone.quaternion)
    hipsY=joints.Hips.position.y
+   if(state==='idle'&&n.woman&&!n.hunting){
+     // Relax the raised guard of the nervous idle. Conversation and gift
+     // gestures can still pose either arm on top of this resting position.
+     const yaw=n.root.rotation.y,weight=current.getEffectiveWeight()
+     const sway=.075*Math.sin(current.time*2+n.i)
+     for(const [side,sign] of [['Left',1],['Right',-1]]){
+       pointBone(joints[side+'Arm'],.31*sign,-1,-.12+sway*sign,yaw,weight)
+       pointBone(joints[side+'ForeArm'],.1*sign,-1,.25-sway*sign,yaw,weight)
+       pointBone(joints[side+'Hand'],0,-1,.07,yaw,weight)
+     }
+   }
    if(state==='walk'&&speed>2.5){
      phase=current.time/clips.walk.duration*Math.PI*2
      joints.Spine.rotation.x+=.21
@@ -257,19 +281,34 @@ function install(n,{bones,pieces,clips,key}){
    }
  }
  n.root.rotation.y=n.angle
- n.animate(0,0,false)
  n.body.visible=false
  n.root.add(rig)
- n.root.scale.setScalar(n.type==='여자친구'?.92:n.isPlayer?1:santa?1.06:.965+n.i%4*.026)
+ n.animate(0,0,false)
+ n.root.scale.setScalar(n.woman ? .94+n.i%4*.016:n.isPlayer?1:boss?1.14:santa?1.06:.965+n.i%4*.026)
 }
 export async function loadCast(crowd){
  if(!files['./local-cast/motion.bin'])return
  const motions=await read('motion')
- await Promise.all(['david','brian','joe'].map(async key=>{
-   const assets=await prepare(key,motions)
-   for(const n of crowd){
-     const choice=n.isPlayer||n.type.includes('산타')||n.type==='구세군 봉사자'?'david':n.cop||n.type==='회사원'?'joe':n.i%2?'david':'brian'
-     if(key===choice)install(n,assets)
+ const available=key=>!!files['./local-cast/'+key+'.bin']
+ const women=['louise','kate'].filter(available)
+ function modelFor(n){
+   if(n.woman){
+     const casual=!n.cop&&['bob','braid'].includes(n.woman.cut)
+     return casual&&women[1]?women[1]:women[0]
    }
+   if(n.isPlayer||n.type.includes('산타')||n.type==='구세군 봉사자')return 'david'
+   if(n.cop||n.type==='회사원')return 'joe'
+   return n.i%2?'david':'brian'
+ }
+ const groups=new Map()
+ for(const n of crowd){
+   const key=modelFor(n)
+   if(!key||!available(key))continue
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(n)
+ }
+ await Promise.all([...groups].map(async ([key,people])=>{
+   const assets=await prepare(key,motions)
+   for(const n of people)install(n,assets)
  }))
 }

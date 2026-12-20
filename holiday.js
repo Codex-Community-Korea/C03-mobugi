@@ -1,18 +1,18 @@
 // Pairs of friends and a small choir leave clear paths to all four quest characters.
-export function festivalGuests(crowd,person){
+export function festivalGuests(crowd,resident){
   const groups=[
-    [[-2.2,8.6,'산타 도우미'],[-1.1,8.2,'연인']],
-    [[6.8,9.6,'연인'],[7.9,9.8,'산타 도우미']],
-    [[-9,4.8,'성가대'],[-8,5.4,'성가대'],[-7,5,'성가대']],
-    [[-8.4,-7.4,'산타 도우미'],[-7,-7.3,'회사원']],
-    [[4,-8,'연인'],[3,-7.3,'연인']],
-    [[10,-3,'성가대'],[11,-3.5,'산타 도우미']],
-    [[-12.3,12.4,'회사원'],[-11.4,11.8,'산타 도우미']],
-    [[11.5,5.4,'연인'],[10.4,6,'연인']]
+    [[-2.2,8.6,'산타 도우미'],[-1.1,8.2,'연인','snow']],
+    [[6.8,9.6,'연인','berry'],[7.9,9.8,'산타 도우미']],
+    [[-9,4.8,'성가대','pine'],[-8,5.4,'성가대'],[-7,5,'성가대','holly']],
+    [[-8.4,-7.4,'산타 도우미'],[-7,-7.3,'회사원','lavender']],
+    [[4,-8,'연인','frost'],[3,-7.3,'연인']],
+    [[10,-3,'성가대','coral'],[11,-3.5,'산타 도우미']],
+    [[-12.3,12.4,'회사원','oat'],[-11.4,11.8,'산타 도우미']],
+    [[11.5,5.4,'연인'],[10.4,6,'연인','cherry']]
   ]
   for(const group of groups){
-    const friends=group.map(([x,z,type])=>{
-      const n=person(type,crowd.length,x,z)
+    const friends=group.map(([x,z,type,style])=>{
+      const n=resident(type,crowd.length,x,z,style)
       crowd.push(n)
       return n
     })

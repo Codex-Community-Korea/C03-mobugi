@@ -32,8 +32,8 @@ const rotation=new T.Quaternion(),target=new T.Quaternion()
 export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow,encore,defeat}){
   const set=group()
   set.position.z=center
-  const snow=snowman(set),child=toddler(set),eye=new T.Vector3()
-  const building=buildTogether(set,child,snow,rustle)
+  const snow=encore||defeat?null:snowman(set),child=toddler(set),eye=new T.Vector3()
+  const building=snow&&buildTogether(set,child,snow,rustle)
   const light=new T.PointLight(0xffdeab,14,6)
   light.position.set(-1.4,3.45,2.07);set.add(light)
   const fill=new T.PointLight(0xa9dfff,9,6)
@@ -49,7 +49,9 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
       n.body.position.set(0,0,0)
       n.animate?.(.3,0,false)
     }
-    n.p.set(x,0,z+center)
+    // Leave an open sightline behind the child when the player returns.
+    if(encore&&Math.abs(x)<.8)n.p.set(i===16?-2.48:Math.sign(x)*1.35,0,z+center-.68)
+    else n.p.set(x,0,z+center)
     const close=front.has(i)
     const a=formation[i],r=close?.745:1.54
     const offset=a==null?new T.Vector3():new T.Vector3(Math.sin(a)*r,0,-Math.cos(a)*r)
@@ -57,13 +59,13 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
   })
   const strike=encore||defeat?null:firstPersonStrike()
   eye.set(0,1.20,center+(cam.aspect<.8?1.72:1.56))
-  cam.position.copy(eye);cam.rotation.set(-.11,0,0)
+  cam.position.copy(eye);cam.rotation.set(encore?-.34:-.11,0,0)
   function lens(fov){
     if(cam.fov===fov)return
     cam.fov=fov;cam.updateProjectionMatrix()
   }
   const wide=()=>cam.aspect<.8?87:73
-  const closeLens=()=>cam.aspect<.8?96:82
+  const closeLens=()=>encore?(cam.aspect<.8?72:60):(cam.aspect<.8?96:82)
   lens(closeLens())
   const overlay=$('prologue'),black=$('blackout'),impact=$('impact')
   let portrait
@@ -71,6 +73,10 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
   $('smash').hidden=false
   $('snowVerb').textContent=encore?'눈사람 되기':'눈사람 부수기'
   if(encore){
+    child.root.position.set(0,0,0)
+    child.root.rotation.y=0
+    child.pose(0,false,false)
+    child.head.lookAt(eye)
     $('date').textContent='12월 25일'
     $('openingTitle').textContent='크리스마스'
     impact.style.background='#fffaf0'
@@ -95,16 +101,13 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
   }else begin('explore')
   function smash(){
     if(phase!=='explore'||distanceToSnow()>reach)return
-    building.hide()
+    building?.hide()
     $('smash').blur()
     fromYaw=cam.rotation.y;fromPitch=cam.rotation.x
     yaw=Math.atan2(eye.x,eye.z-center)
     range=distanceToSnow()
     if(encore){
       chat.stop()
-      snow.figure.visible=false
-      child.pose(clock,false,false)
-      child.root.position.set(-.62,0,-.32)
       turnAround()
       begin('turn')
       impact.style.opacity=1
@@ -176,7 +179,7 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
     }
   }
   function build(dt){
-    if(phase==='explore')building.update(dt)
+    if(phase==='explore')building?.update(dt)
     else if(!headOff)child.pose(clock,true,false)
     else{
       const hop=smoothstep(phase==='punch'?elapsed-.49:elapsed+.42,0,.84)
@@ -235,7 +238,7 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
     const u=smoothstep(elapsed,0,turnTime)
     if(encore)impact.style.opacity=1-u
     cam.position.y=lerp(eye.y,1.54,u)
-    cam.rotation.set(lerp(encore?-.11:-.41,-.145,u),yaw,0)
+    cam.rotation.set(lerp(encore?fromPitch:-.41,-.145,u),yaw,0)
     lens(lerp(closeLens(),wide(),u))
     facePlayer(0,turnTime)
     if(u===1)begin('stare')
@@ -367,7 +370,7 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
     else if(phase==='stare'){
       if(elapsed>=holdTime){
         begin('rush');sound(96,.75,.13,154)
-        if(encore)portrait=snowPortrait({set,snow,child,hero:encore,bystanders,charge,sound,rustle,impact,begin,finish:restore})
+        if(encore)portrait=snowPortrait({set,child,hero:encore,bystanders,charge,sound,rustle,impact,begin,finish:restore})
       }
     }else if(phase==='rush'){
       if(Math.floor(elapsed*10)!==Math.floor((elapsed-dt)*10)){
@@ -383,5 +386,5 @@ export function opening({crowd,move,keys,stick,sound,rustle,getAudio,finish,blow
       beaten(dt)
     }else if(phase==='fall'||phase==='stomp')ground(dt)
   }
-  return {tick,look,smash,quiet:chat.quiet,push:building.push,canGrab:building.canGrab,get exploring(){return phase==='explore'}}
+  return {tick,look,smash,quiet:chat.quiet,push:building?.push,canGrab:building?.canGrab,get exploring(){return phase==='explore'}}
 }

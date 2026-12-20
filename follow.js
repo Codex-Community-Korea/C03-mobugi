@@ -1,15 +1,12 @@
 import {MathUtils} from 'three'
+import {wallFraction} from './layout.js'
 
 // Sweep the boom from the player, before moving the camera. A ray starting
 // next to an obstacle must still be able to move away from its surface.
 export function clearance(p,dx,dz,obstacles,eye=p.y) {
-  let fraction=1
   const len2=dx*dx+dz*dz
-  if(len2<1e-8)return fraction
-  for(const axis of ['x','z']){
-    const v=axis==='x'?dx:dz
-    if(v)fraction=Math.min(fraction,(Math.sign(v)*19.52-p[axis])/v)
-  }
+  if(len2<1e-8)return 1
+  let fraction=wallFraction(p,dx,dz,.48)
   for(const o of obstacles){
     if(eye>=(o.cameraHeight??o.height))continue
     const x=o.x-p.x,z=o.z-p.z

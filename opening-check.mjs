@@ -149,7 +149,7 @@ try{
   assert(await page.isHidden('#episode')&&await page.isHidden('#waypoint'))
   assert.doesNotMatch(await page.locator('#hud').innerText(),/구세군|자선냄비|도움 요청/)
   assert.equal(await page.locator('#clock,#eyes,#reaction,#hype,#auraTime,[data-key=throw]').count(),0)
-  if(mobile)await page.tap('[data-key=KeyE]')
+  if(mobile)await page.tap('[data-key=KeyF]')
   else await page.keyboard.press('e')
   assert.doesNotMatch(await page.locator('#hud').innerText(),/눈덩이|눈 뭉치기|던지기|HYPE/)
   await page.close()

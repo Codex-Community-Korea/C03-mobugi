@@ -41,8 +41,9 @@
     <symbol id="hand" viewBox="0 0 24 24">
       <path d="M6 18 3 12q-1-4 2-3l3 3V6q0-4 4-3l3 1q5 0 5 5l-2 9ZM7 18l.5 3H18v-3M12 4v4m4-3v4"/>
     </symbol>
-    <symbol id="interact" viewBox="0 0 24 24">
-      <path d="M7 13V6a1.8 1.8 0 0 1 3.6 0V3.8a1.8 1.8 0 0 1 3.6 0V6a1.8 1.8 0 0 1 3.6 0v2a1.7 1.7 0 0 1 3.4 0v5q0 9-8 9-4 0-7-4l-4-6q-.3-3 2.5-1zM10.6 5v5m3.6-5v5m3.6-3v4"/>
+    <symbol id="palms" viewBox="0 0 24 24">
+      <circle cx="12" cy="5" r="3"/>
+      <path d="M3 10v4l5 7h3v-6l-4-4q-2-1-2 1l2 3m14-5v4l-5 7h-3v-6l4-4q2-1 2 1l-2 3"/>
     </symbol>
     <symbol id="stamp" viewBox="0 0 82 96">
       <path fill="#b72b34" d="M0 0h82v96H0Z"/>
@@ -89,22 +90,17 @@
     <div id="dot"></div>
     <div id="toast" role="status"></div>
     <div id="flash"></div>
-    <div id="hint"></div>
     <div id="viewfinder" hidden><span>두 사람의 얼굴과 발끝을 담아 주세요</span>
       <button class="scarf" id="shutter">찰칵!</button><button id="cancelPhoto">취소</button>
     </div>
     <figure id="snapshot" hidden><img alt="커플 기념사진"><figcaption>서울광장　·　12월 24일</figcaption></figure>
-    <div id="acts">
-      <button id="beg" data-key="KeyB"><kbd>B</kbd><span id="begLabel">구걸하기</span></button>
-      <button data-key="KeyJ"><kbd>J</kbd>재롱</button>
-    </div>
     <div id="onstage"><span id="playing"></span><div id="progress"></div></div>
-    <div id="mouseGuide"><svg class="icon"><use href="#mouse"/></svg>좌클릭 공격</div>
+    <div id="mouseGuide"><kbd>F</kbd>대화 <kbd>B</kbd>구걸 <svg class="icon"><use href="#mouse"/></svg>좌클릭 공격</div>
     <div id="touch">
       <div id="stick"><div id="thumb"></div></div>
-      <button data-key="KeyF"><svg class="icon"><use href="#chat"/></svg>대화</button>
+      <button id="talk" data-key="KeyF"><svg class="icon"><use href="#chat"/></svg><span id="talkLabel">대화</span></button>
       <button data-key="Space"><svg class="icon"><use href="#jump"/></svg>점프</button>
-      <button data-key="KeyE"><svg class="icon"><use href="#interact"/></svg>사용</button>
+      <button id="beg" data-key="KeyB"><svg class="icon"><use href="#palms"/></svg>구걸</button>
       <button data-key="hit"><svg class="icon"><use href="#hand"/></svg><span id="attackLabel">주먹</span></button>
     </div>
   </section>
@@ -178,9 +174,8 @@
       <div id="guide">
         <span><kbd>WASD</kbd> 이동</span><span><kbd>드래그</kbd> 시점</span>
         <span class="mainKeys"><kbd>Shift</kbd> 달리기</span><span class="mainKeys"><kbd>Space</kbd> 점프</span>
-        <span class="mainKeys"><kbd>E</kbd> 사용</span><span class="mainKeys"><kbd>F</kbd> 대화</span>
+        <span class="mainKeys"><kbd>F</kbd> 대화·미션</span><span class="mainKeys"><kbd>B</kbd> 구걸</span>
         <span class="mainKeys"><kbd>좌클릭</kbd> 공격</span><span class="mainKeys"><kbd>O</kbd> 상점</span>
-        <span class="mainKeys"><kbd>B</kbd> 구걸</span><span class="mainKeys"><kbd>J</kbd> 재롱</span>
       </div>
     </article>
   </section>

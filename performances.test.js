@@ -26,7 +26,7 @@ test('구걸을 끝내야 한 사람에게 돈을 받으며 중복 지급되지 
   show.start('dance',0)
   show.tick(5)
   assert.equal(s.begged,earned)
-  assert(s.cash>1000+earned)
+  assert.equal(s.cash,1000+earned)
 })
 
 test('구세군이 가까우면 더 가까운 행인과 팁 대기 시간을 무시하고 끝까지 빌어야 한다',()=>{
@@ -49,22 +49,15 @@ test('구세군이 가까우면 더 가까운 행인과 팁 대기 시간을 무
   assert.equal(volunteer.cool,16)
 })
 
-test('춤의 관객 범위 및 취소, 플레이어 버스킹 차단',()=>{
-  const {show,s,crowd,notes}=setup()
-  show.start('dance',0)
-  assert.deepEqual(crowd.map(show.watching),[true,true,false,false])
-  show.tick(1)
-  show.cancel()
-  show.tick(5)
+test('플레이어는 재롱이나 버스킹을 시작하거나 팁을 받을 수 없다',()=>{
+  const {show,s,crowd,notes,hero}=setup()
+  for(const type of ['dance','busk']){
+    show.start(type,0)
+    assert(!hero.act&&!crowd.some(show.watching))
+    show.tick(5)
+  }
+  assert.equal(notes.length,0)
   assert.equal(s.cash,1000)
-  show.start('busk',0)
-  assert(!crowd.some(show.watching))
-  show.tick(5)
-  assert.equal(s.cash,1000)
-  show.start('dance',0)
-  for(let i=0;i<100;i++)show.tick(.05)
-  assert(notes.length>10&&notes.every(Number.isFinite))
-  assert(s.cash>=1200&&s.cash<=1600)
 })
 
 test('추격하는 행인, 도망가는 행인, 무대 관객, 쓰러진 사람은 팁을 주지 않는다',()=>{
@@ -74,7 +67,7 @@ test('추격하는 행인, 도망가는 행인, 무대 관객, 쓰러진 사람�
   crowd[2].seat={}
   crowd[3].p.z=3
   crowd[3].down=1
-  show.start('dance',0)
+  show.start('beg',0)
   show.tick(5)
   assert.equal(s.cash,1000)
 })

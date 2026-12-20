@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
-import {singer} from './stories.js'
+import {singer,deliveries,couple} from './stories.js'
 
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
@@ -12,13 +12,13 @@ try{
     await page.route('**/@vite/client*',route=>route.fulfill({contentType:'application/javascript',body:''}))
     page.on('pageerror',e=>{errors.push(e);console.error(e)})
     page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
-    if(mobile)await page.route(/\/cast\.js(\?.*)?$/,route=>route.fulfill({contentType:'application/javascript',body:'export async function loadCast(){}'}))
+    if(mobile&&!process.argv.includes('--mixamo'))await page.route(/\/cast\.js(\?.*)?$/,route=>route.fulfill({contentType:'application/javascript',body:'export async function loadCast(){}'}))
     // Advance simulation at fixed intervals between actual keyboard/touch inputs.
     await page.route(/\/game\.js(\?.*)?$/,async route=>{
       const response=await route.fetch()
       const source=(await response.text()).replace('if(active){\n   if(intro)intro.tick','if(false){\n   if(intro)intro.tick')
       await route.fulfill({response,body:source+`
-        window.test={events,hero,cam,player,crowd,s,store,friend,aura,keys,
+        window.test={events,hero,cam,player,crowd,s,store,friend,aura,keys,scene,
           get time(){return time},get launched(){return launched},
           step(duration){
             for(let i=0;i<Math.ceil(duration*30)&&active;i++){
@@ -35,7 +35,7 @@ try{
     const step=t=>page.evaluate(t=>test.step(t),t)
     const go=(x,z)=>page.evaluate(([x,z])=>test.go(x,z),[x,z])
     const press=async key=>{
-      if(mobile)await page.tap(key==='hit'?'[data-key="hit"]':key==='e'&&await page.isVisible('#viewfinder')?'#viewfinder .scarf':'#hud [data-key="Key'+key.toUpperCase()+'"]')
+      if(mobile)await page.tap(key==='hit'?'[data-key="hit"]':'#hud [data-key="Key'+key.toUpperCase()+'"]')
       else if(key==='hit')await page.mouse.click(440,330)
       else await page.keyboard.press(key)
       await step(.1)
@@ -47,8 +47,14 @@ try{
     }
     await page.goto(process.env.GAME_URL||'http://127.0.0.1:5173/')
     await page.waitForFunction(()=>!!window.test)
-    if(!mobile)await page.waitForFunction(()=>!!test.hero.animate)
+    if(!mobile||process.argv.includes('--mixamo'))await page.waitForFunction(()=>test.hero.animate&&test.crowd.every(n=>n.animate))
     await page.evaluate(()=>document.fonts.ready)
+    const cast=await page.evaluate(()=>test.crowd.map(n=>({
+      woman:!!n.woman,partner:n.type==='연인'?n.friend.i:null
+    })))
+    assert(cast.some(n=>n.woman&&n.partner===null))
+    for(const n of cast)if(n.partner!==null)assert.notEqual(n.woman,cast[n.partner].woman)
+    assert.notEqual(cast[couple[0]].woman,cast[couple[1]].woman)
     await step(1)
     assert(!await page.isVisible('#beg'))
     await shot('intro')
@@ -61,10 +67,21 @@ try{
     await page.keyboard.press('k')
     assert(await page.evaluate(()=>!test.hero.act))
     // B works at the wake-up spot without walking or turning first.
-    assert(await page.isVisible('#beg kbd'))
-    assert.equal(await page.innerText('#begLabel'),'구걸하기')
+    assert.equal(await page.isVisible('#beg'),mobile)
+    assert.equal(await page.locator('#hint,#acts,[data-key=KeyJ],[data-key=KeyE]').count(),0)
+    await page.keyboard.press('j')
+    assert(await page.evaluate(()=>!test.hero.act))
     await page.waitForFunction(()=>getComputedStyle(document.getElementById('blackout')).opacity==='0')
     await shot('awake')
+    assert(await page.evaluate(()=>{
+      const message=document.querySelector('#toast').getBoundingClientRect()
+      const lines=[...document.querySelectorAll('#hud .smalltalk:not([hidden])')]
+      return lines.length>0&&lines.every(el=>{
+        const r=el.getBoundingClientRect()
+        return getComputedStyle(el).textShadow==='none'&&
+          (r.left>=message.right||r.right<=message.left||r.top>=message.bottom||r.bottom<=message.top)
+      })
+    }))
     await press('b')
     await step(1.7)
     const kneeling=()=>page.evaluate(()=>{
@@ -91,14 +108,22 @@ try{
     await check('aid',0)
     // At a former pickup spot, using empty ground must not pay the player.
     await go(4.53,-4.94)
-    assert.doesNotMatch(await page.innerText('#hint'),/사용|E /)
-    await press('e')
+    assert.equal(await page.locator('#hint').count(),0)
+    await press('f')
     assert.equal(await page.evaluate(()=>test.s.cash),0)
     await check('aid',0)
     const buy=async name=>{
       await page.getByRole('button',{name:new RegExp(name)}).click()
       await page.click('#buy')
     }
+    const costume=()=>page.evaluate(()=>{
+      const root=test.hero.root
+      const model=root.getObjectByName('Hero-david')||root
+      return {
+        antlers:model.getObjectByName('Rudolph antlers').visible,
+        cape:model.getObjectByName('Embroidered cape').parent.visible
+      }
+    })
     await page.click('#openShop')
     await page.getByRole('button',{name:/여자친구/}).click()
     assert(await page.isDisabled('#buy'))
@@ -107,13 +132,14 @@ try{
     await page.click('#closeShop')
     const help=async()=>{
       await go(1.5,12.54)
-      await press('b')
+      await press('f')
+      assert(await page.evaluate(()=>test.hero.act?.help))
       await step(4.4)
       await check('photo',30)
     }
     const steal=async()=>{
       await go(0,6.44)
-      await press('e')
+      await press('f')
       await check('photo',30,'chase')
       assert.deepEqual(await page.evaluate(()=>test.crowd.filter(n=>n.hunting).map(n=>n.i)),[singer])
     }
@@ -121,21 +147,32 @@ try{
       await go(-3.5,8.4)
       await press('f')
       await check('photo',30,'camera')
+      if(mobile)await page.tap('#cancelPhoto')
+      else await page.keyboard.press('Escape')
+      await step(.1)
+      await check('photo',30)
+      await press('f')
+      await check('photo',30,'camera')
       await shot('camera')
-      await press('e')
+      await press('f')
       await check('tree',200)
       assert(await page.isVisible('#snapshot'))
       await step(2.5)
       await go(3.8,3.55)
-      await press('e')
+      await press('f')
       await step(1.7)
       await shot('lights')
       await step(1)
       await check('duel',450)
+      assert.deepEqual(await costume(),{antlers:true,cape:false})
+      await shot('rudolph')
       await go(0,-7.32)
+      await step(.6)
+      await shot('giving')
       await press('f')
       await step(2.42)
       await check('duel',450,'fight')
+      assert(await page.evaluate(()=>!test.scene.getObjectByName('Santa handoff').visible))
       assert.equal(await page.evaluate(()=>test.crowd.filter(n=>n.seat).length),33)
     }
     await help()
@@ -153,6 +190,8 @@ try{
       assert.match(await page.innerText('#defeat'),/패배/)
       await step(9)
       await check('aid',0)
+      await step(1)
+      assert(await page.evaluate(()=>test.scene.getObjectByName('Santa handoff').visible))
       await help()
     }
     await steal()
@@ -193,6 +232,17 @@ try{
     await page.click('#closeShop')
     await step(.3)
     assert(await page.evaluate(()=>test.hero.outfit==='ice'&&test.s.cash===200))
+    await page.evaluate(()=>{test.s.cash+=3000})
+    await page.click('#openShop')
+    await buy('산타 대장')
+    assert.equal(await page.innerText('#purse'),'₩0')
+    await shot('captain')
+    await page.click('#closeShop')
+    await step(.2)
+    assert.deepEqual(await costume(),{antlers:false,cape:true})
+    await page.click('#openShop')
+    await buy('아우라 의상')
+    await page.click('#closeShop')
     await duel()
     await shot('fight')
     for(let i=0;i<9;i++){
@@ -211,22 +261,73 @@ try{
       console.log(await page.evaluate(()=>[myHP.value,santaHP.value,test.launched,test.s.hits,test.player.distanceTo(test.crowd[16].p)]))
     }
     await check('gifts',750)
+    assert(await page.evaluate(()=>!test.scene.getObjectByName('Santa handoff').visible))
     assert(await page.evaluate(()=>test.hero.delivering))
+    assert.deepEqual(await costume(),{antlers:false,cape:false})
     await shot('santa')
-    for(const [x,z] of [[-10,-7],[11,-5],[10,10]]){
-      await go(x,z)
-      await press('e')
+    assert.equal(deliveries.length,5)
+    const walkTo=async(x,z)=>{
+      const error=await page.evaluate(([x,z])=>{
+        const {cam,player,keys}=test
+        cam.rotation.y=Math.atan2(player.x-x,player.z-z)
+        keys.add('KeyW')
+        test.step(Math.hypot(player.x-x,player.z-z)/4.5)
+        keys.delete('KeyW')
+        test.step(.25)
+        return Math.hypot(player.x-x,player.z-z)
+      },[x,z])
+      assert(error<.2,'blocked on the way to '+[x,z]+' by '+error+'m')
+    }
+    for(const [index,{x,z,name}] of deliveries.entries()){
+      if(index<2)await go(x,z+1)
+      if(index===2){
+        await walkTo(11,-12)
+        await walkTo(15,-12)
+        await shot('entrance')
+        await walkTo(29,-12)
+        await walkTo(29,-9.5)
+        await shot('alley')
+      }
+      if(index===3)await walkTo(29,6.5)
+      if(index===4){
+        await walkTo(29,12)
+        await walkTo(22,12)
+        await shot('exit')
+        await walkTo(10.5,12)
+        await walkTo(x,z+1)
+      }
+      assert.match(await page.innerText('#person'),new RegExp(index+' / 5'))
+      assert((await page.innerText('#request')).includes(name))
+      await press('f')
+      if(index<4)await check('gifts',750)
     }
     await check('child',999)
+    assert.deepEqual(await costume(),{antlers:false,cape:true})
     await go(0,13)
     await press('f')
     await step(.8)
+    assert(await page.evaluate(()=>{
+      const bubble=document.querySelector('#toast.dialogue')
+      return !test.friend.root.visible&&bubble&&getComputedStyle(bubble).position==='absolute'&&
+        Number(getComputedStyle(bubble).zIndex)>(Number(getComputedStyle(document.querySelector('#episode')).zIndex)||0)
+    }))
     await shot('child')
     await press('f')
     await step(3.5)
     await page.waitForSelector('#prologue.encore')
+    await step(4)
+    await shot('prompt')
+    assert(await page.evaluate(()=>{
+      const {scene,cam}=test
+      const head=scene.getObjectByName('Toddler head')
+      const aim=cam.position.clone().sub(head.getWorldPosition(cam.position.clone())).normalize()
+      return !scene.getObjectByName('Snowman')&&!scene.getObjectByName('Snowman button')&&
+        head.getWorldDirection(cam.position.clone()).dot(aim)>.999
+    }))
     await page.click('#smash')
-    await step(12)
+    await step(5)
+    assert(await page.evaluate(()=>test.scene.getObjectByName('Snowman')?.visible))
+    await step(7)
     await page.waitForSelector('#keepsake:visible')
     assert(await page.evaluate(()=>document.getElementById("photo").naturalWidth===1600))
     await page.waitForTimeout(800)

@@ -1,6 +1,6 @@
 import {T,part,group} from './world.js'
 import {person} from './actors.js'
-import {muscleAmount,maxAura} from './rules.js'
+import {muscleAmount,outfitFor} from './rules.js'
 import {wardrobe} from './wardrobe.js'
 import {rainbowBody} from './rainbow.js'
 import {addMuscleTarget} from './muscles.js'
@@ -94,8 +94,9 @@ export function makeHero(underwear=false){
     }
   }
   hero.step=({dt,speed,jump,duck,attack,aura,recoil})=>{
-    dress(aura,dt,speed)
-    rainbow.update(!hero.delivering&&(!hero.outfit||hero.outfit==='auto')&&aura>=maxAura,dt,root.position.y)
+    const outfit=outfitFor(aura,hero.outfit,hero.delivering)
+    dress(outfit,dt,speed)
+    rainbow.update(outfit==='rainbow',dt,root.position.y)
     muscle=T.MathUtils.damp(muscle,muscleAmount(aura),5,dt)
     fit(muscle)
     crouch=hero.fall?0:T.MathUtils.damp(crouch,Number(duck),15,dt)

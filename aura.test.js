@@ -18,7 +18,7 @@ test('본편은 주변의 자유 행동에 시선을 빼앗기지 않고 목표�
     aura.reward(initial)
     for(const n of crowd)n.interest=1
     for(const type of Object.keys(actions)){
-      aura.tick(1,'dance')
+      aura.tick(1,'roof')
       assert.equal(aura.award(type,{car:true,chase:true,danger:true}).points,0)
     }
     assert(!aura.watchers&&!aura.hype)
@@ -60,7 +60,7 @@ test('주변 시선이 관심을 끌지만 실제로 돌아본 후에만 집계�
   for(let i=0;i<150;i++)aura.tick(.1)
   assert.equal(aura.watchers,0)
   assert.equal(aura.hype,0)
-  aura.excite('dance')
+  aura.excite('roof')
   aura.tick(.01)
   assert.equal(aura.watchers,2)
 })
@@ -90,14 +90,14 @@ test('상황을 곱하고 굴욕에도 관중 배율을 적용하며 종료 후�
   for(const n of crowd)n.interest=1
   const context={car:true,chase:true,danger:true}
   assert.equal(situation(context).multiplier,1.75*1.8*1.6)
-  const result=aura.award('dance',context)
+  const result=aura.award('roof',context)
   assert.equal(result.points,999)
   assert.equal(aura.score,999)
-  assert.equal(aura.award('dance',{}).points,0)
+  assert.equal(aura.award('roof',{}).points,0)
   assert.equal(aura.award('miss',{}).points,-5*15)
   aura.end()
   const frozen=aura.score
-  aura.award('dance',{});aura.tick(9);aura.reward(300)
+  aura.award('roof',{});aura.tick(9);aura.reward(300)
   assert.equal(aura.score,frozen)
 })
 test('같은 자동차에서도 방향에 따라 보닛과 지붕 높이가 달라진다',()=>{

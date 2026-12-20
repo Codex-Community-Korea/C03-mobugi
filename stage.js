@@ -111,11 +111,6 @@ export function makeStage(hero){
           arm.rotation.z=(i?-1:1)*rise*.43
           arm.rotation.order='XZY'
         })
-      }else if(a.type==='dance'){
-        body.rotation.z=.14*beat
-        body.position.y=Math.abs(beat)*.08
-        arms.forEach((arm,i)=>{arm.rotation.x=-1.75+beat*.75;arm.rotation.z=(i?1:-1)*.5})
-        legs[0].rotation.x=.42*beat;legs[1].rotation.x=-.42*beat
       }else{
         arms[0].rotation.x=-.66+beat*.23
         arms[0].rotation.z=.33
@@ -131,11 +126,10 @@ export function makeStage(hero){
           j[side+'UpLeg'].rotation.x+=.22*rise
           j[side+'Leg'].rotation.x-=1.78*rise
         }
-      }else if(a.type==='dance')j.Spine.rotation.z+=.28*beat
+      }
       for(const side of ['Left','Right']){
         const sign=side==='Left'?1:-1
-        const target=a.type==='dance'?new T.Vector3(.52*sign,1.5+sign*.4*beat,.4):
-          a.type==='busk'?new T.Vector3(sign===1?.32:-.12,sign===1?1.08:1.04+beat*.085,.37):
+        const target=a.type==='busk'?new T.Vector3(sign===1?.32:-.12,sign===1?1.08:1.04+beat*.085,.37):
           new T.Vector3(.06*sign,.88,.42)
         aim(root,j[side+'Arm'],j[side+'Hand'],target,fade)
       }

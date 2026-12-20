@@ -22,12 +22,12 @@ try{
   const halfway=()=>page.waitForFunction(()=>document.querySelector('.performing')&&parseFloat(document.querySelector('#progress').style.width)>38)
   await page.keyboard.press('k')
   assert(!await page.isVisible('#onstage'))
-  for(const key of ['b','b','j']){
+  for(const key of ['f','b']){
     await page.keyboard.press(key)
     await halfway()
     console.log(await page.locator('#playing').innerText(),await cash())
     assert(await page.evaluate(()=>!player.getObjectByName('Acoustic guitar')))
-    if(key==='b'){
+    if(key==='f'){
       assert.equal(await cash(),1000)
       assert(await page.evaluate(()=>player.getObjectByName('Hips').position.y<60))
     }
@@ -38,10 +38,7 @@ try{
   assert(await cash()>1000)
   const before=await cash()
   await page.keyboard.press('j')
-  await halfway()
-  await page.keyboard.down('w')
-  await page.waitForSelector('#hud:not(.performing)')
-  await page.keyboard.up('w')
+  assert(!await page.isVisible('#onstage'))
   assert.equal(await cash(),before)
   const mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   mobile.on('pageerror',e=>errors.push(e))
@@ -55,7 +52,7 @@ try{
   await mobile.waitForFunction(()=>!!window.mobileHero)
   await mobile.tap('#start')
   await mobile.evaluate(()=>mobileHero.p.set(-.6,0,12.65))
-  for(const key of ['B','J']){
+  for(const key of ['B','F']){
     await mobile.tap('[data-key=Key'+key+']')
     await mobile.waitForFunction(()=>document.querySelector('.performing')&&parseFloat(document.querySelector('#progress').style.width)>38)
     await mobile.screenshot({path:'/tmp/show-mobile-'+key+'.jpg'})

@@ -1,4 +1,5 @@
 import {maxAura} from './rules.js'
+import {wallFraction} from './layout.js'
 
 const thresholds=[[0,.5],[1,1],[3,1.5],[5,2],[8,3],[12,5],[15,8],[17,15]]
 export function audienceMultiplier(count){
@@ -13,7 +14,7 @@ export function audienceMultiplier(count){
 export const actions={
   jump:[4,.22,'점프'],roof:[26,.83,'차 위 착지'],crouch:[2,.12,'웅크리기'],
   hit:[14,.7,'한 방'],miss:[-5,.35,'헛주먹'],
-  dance:[36,.87,'재롱'],beg:[-12,.54,'구걸'],
+  beg:[-12,.54,'구걸'],
   clap:[8,.46,'박수']
 }
 const conditions=[['chase','추격',.75],['stage','무대',.5],['car','차 위',.8],['danger','위기',.6],['air','공중',.4]]
@@ -34,6 +35,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function clearView(a,b,obstacles){
   const x=b.x-a.x,z=b.z-a.z,len=x*x+z*z
   if(len<1e-6)return true
+  if(wallFraction(a,x,z)<1)return false
   for(const o of obstacles){
     const t=clamp(((o.x-a.x)*x+(o.z-a.z)*z)/len)
     if((a.x+t*x-o.x)**2+(a.z+t*z-o.z)**2>=o.r**2)continue
@@ -71,7 +73,7 @@ export function createAura(crowd,player,obstacles,{freeScoring=false}={}){
     return n.down<=0&&distance(n.p,player)<=16&&clearView(n.p,player,obstacles)
   }
   function excite(type,fresh=freshnessAt(type)){
-    if(!freeScoring)return
+    if(!freeScoring||!actions[type])return
     const intensity=actions[type][1]*fresh
     if(!intensity)return
     for(const n of crowd){

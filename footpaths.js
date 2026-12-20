@@ -1,10 +1,15 @@
+import {alley,plazaEdge,keepOnStreet} from './layout.js'
+
 // Static half-metre walking grid. Only plan a route when an NPC gets a destination.
 export function footpaths(obstacles) {
-  const width=77
-  const points=Array.from({length:width*width},(_,i)=>{
-    const x=(i%width-38)/2, z=(Math.floor(i/width)-38)/2
+  const width=(plazaEdge+alley.edge)*2+1,height=plazaEdge*4+1
+  const points=Array.from({length:width*height},(_,i)=>{
+    const x=i%width/2-plazaEdge, z=Math.floor(i/width)/2-plazaEdge
+    const cell={x,z,i}
+    keepOnStreet(cell)
+    if(cell.x!==x||cell.z!==z)return null
     if(obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.46)**2))return null
-    return {x,z,i}
+    return cell
   })
   function nearest(p) {
     let best=Infinity,index=-1

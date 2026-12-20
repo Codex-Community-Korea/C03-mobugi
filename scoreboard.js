@@ -31,18 +31,3 @@ export function scorePop(points){
     {opacity:0,scale:1,translate:'0 -34px'}
   ],{duration:1500,easing:'ease-out'})
 }
-
-export function renderHint(text){
-  const hint=document.getElementById('hint')
-  if(hint.dataset.prompt===text)return
-  hint.dataset.prompt=text
-  hint.replaceChildren(...(text?text.split('　').map(action=>{
-    const span=document.createElement('span')
-    if(/^[EFB] /.test(action)){
-      const key=document.createElement('kbd')
-      key.textContent=action[0]
-      span.append(key,action.slice(1))
-    }else span.textContent=action
-    return span
-  }):[]))
-}

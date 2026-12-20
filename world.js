@@ -1,6 +1,7 @@
 import {market} from './holiday.js'
 import { street } from './street.js'
 import { downtown } from './architecture.js'
+import {alley,plazaEdge} from './layout.js'
 import * as T from 'three'
 export {T}
 export const scene=new T.Scene(), cam=new T.PerspectiveCamera(66,1,.035,130), renderer=new T.WebGLRenderer({antialias:true})
@@ -93,7 +94,7 @@ function pine(x,z,h,main=false){
 }
 pine(0,0,10,true)
 for(let i of [-1,1])for(let j of [-1,1]){
- pine(i*16,j*15,6);pine(i*13,j*17,4);pine(i*17,j*11,5)
+ pine(i*16,j*15,6);pine(i*13,j*17,4);pine(i*17,j*(i>0?8:11),5)
 }
 downtown({scene,city,cars,group,part,sign,block,bulb,shadow,canvasTexture})
 market({city,part,group,sign,block,bulb})
@@ -115,7 +116,9 @@ for(let i of [-1,1]){
  strand(i*19,14,i*1,0,10,3.8);strand(i*19,-14,i*1,0,10,3.8)
  strand(i*5,-14,i*5,-5,4.3,.6);strand(i*5,5,i*5,14,4.3,.6)
  strand(-19,i*13,19,i*13,10,3)
+ strand(plazaEdge+3,i*alley.inner,plazaEdge+3,i*alley.outer,4.7,.72)
 }
+for(let z=-12;z<=12;z+=4)strand(alley.back,z,alley.edge,z,4.9,.83)
 box(-20,26,-44,2.3,2.3,2.3,0xfff2cb,new T.SphereGeometry(1,32,16),true).material.fog=false
 const aura=new T.Sprite(new T.SpriteMaterial({map:glow,blending:T.AdditiveBlending,opacity:.45,depthWrite:false}))
 aura.scale.setScalar(23);aura.position.set(-20,26,-44);scene.add(aura)
@@ -164,7 +167,7 @@ lightTree(0)
 export const halos=points(lights,{size:1.24,map:glow,vertexColors:true,blending:T.AdditiveBlending,opacity:.54})
 halos.material.clippingPlanes=[wireCut]
 halos.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-const snow=points(Array.from({length:10500},(_,i)=>i%3===1?Math.random()*22:Math.random()*46-23),{size:.095,map:glow})
+const snow=points(Array.from({length:13200},(_,i)=>i%3===1?Math.random()*22:Math.random()*(i%3?46:alley.edge+26)-23),{size:.095,map:glow})
 export function weather(dt,t){
  let p=snow.geometry.attributes.position
  for(let i=0;i<p.count;i++)p.setY(i,(p.getY(i)-dt*(.65+i%4*.29)+22)%22)

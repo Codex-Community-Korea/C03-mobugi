@@ -7,13 +7,14 @@ import {performances} from './performances.js'
 import {followCamera} from './follow.js'
 import {knockdown,advanceFall} from './knockdown.js'
 import {footpaths} from './footpaths.js'
+import {keepOnStreet} from './layout.js'
 import {encounters} from './encounters.js'
 import {loadCast} from './cast.js'
 import {scene,cam,T,part,renderer,weather,clearWires,obstacles,cars,halos,burst,celebrate} from './world.js'
-import {person,bedroll,companion} from './actors.js'
+import {resident,bedroll,companion} from './actors.js'
 import {createAura,clearView} from './aura.js'
 import {platformAt} from './platforms.js'
-import {renderAura,renderHint} from './scoreboard.js'
+import {renderAura} from './scoreboard.js'
 import {maxAura,impulse,talkThreshold} from './rules.js'
 import {volunteer} from './stories.js'
 import {provoke,react,punchPose,retaliate,flinchPose,duelFlinch,duelWindup} from './reactions.js'
@@ -23,9 +24,10 @@ const hero=makeHero(!classic),follow=followCamera(cam,obstacles)
 const player=hero.p,dir=new T.Vector3(),keys=new Set(),stick={x:0,z:0}
 const s={cash:classic?1000:0,hits:0,punches:0,received:0,begged:0}
 const homes=[[1.14,16],[3,8],[-4,7],[4,2],[-6,-2],[-7,9.7],[5,-11],[-10,10],[11,12],[12,-6],[-12,0],[-3,-12],[2,-16],[15,4],[9,2],[-11,-5],[0,-18]]
+const styles={2:'glacier',4:'mustard',5:'camel',10:'cranberry',11:'midnight',13:'espresso',14:'officer'}
 const crowd=['산타 알바생','회사원','관장','가수','회사원','거리의 이웃','회사원','거리의 이웃','관장','회사원','가수','회사원','취객','회사원','경찰','경찰','산타 대장'].map((type,i)=>
- i===volunteer.actor?person(volunteer.who,i,volunteer.x,volunteer.z):person(type,i,...homes[i]))
-festivalGuests(crowd,person)
+ i===volunteer.actor?resident(volunteer.who,i,volunteer.x,volunteer.z):resident(type,i,...homes[i],styles[i]))
+festivalGuests(crowd,resident)
 const friend=companion(),mannequin=makeHero(true)
 mannequin.root.name='상점 마네킹'
 loadCast([...crowd,hero,friend,mannequin]).catch(error=>console.warn("Mixamo fallback",error))
@@ -50,11 +52,10 @@ const clamp=T.MathUtils.clamp
 const events=encounters({crowd,s,msg,sound,range,aura,hero})
 const store=shop(s,mannequin,friend,aura)
 const show=performances({hero,crowd,range,s,sound,msg,score,aura,canSee:n=>clearView(n.p,player,obstacles)})
-const showKeys={KeyB:'beg',KeyJ:'dance'}
-function perform(type){
+function beg(helper=events.helper()){
  if(!grounded||swing||keys.has('KeyC')||hero.act)return
  toastUntil=0
- show.start(type,cam.rotation.y,type==='beg'?events.helper():null)
+ show.start('beg',cam.rotation.y,helper)
 }
 for(let i of [-1,1])part(scene,-3.5+i*1.3,.61,17.6,.1,1.2,2.4,0x925633)
 part(scene,-3.5,.65,18.7,2.6,1.3,.1,0x925633);part(scene,-3.5,.07,17.65,2.5,.11,2,0xad734e)
@@ -73,7 +74,36 @@ function sound(freq,len=.16,vol=.05,end=freq,pluck=false){
  g.gain.setValueAtTime(vol,now);g.gain.exponentialRampToValueAtTime(.0001,now+len)
  o.connect(g).connect(audio.destination);o.start();o.stop(now+len)
 }
-function msg(text,d=1.9){$('toast').textContent=text;toastUntil=time+d}
+const toast=$('toast'),anchor=new T.Vector3()
+let speaker
+function msg(text,d=1.9,actor=null){
+ toast.textContent=text
+ toastUntil=time+d
+ speaker=actor
+ toast.classList.remove('dialogue')
+}
+function placeDialogue(){
+ if(time>toastUntil){
+   if(toast.textContent)msg('')
+   return
+ }
+ if(!speaker)return
+ const root=speaker.root
+ if(speaker.joints)speaker.joints.Head.getWorldPosition(anchor)
+ else if(speaker.head)speaker.head.getWorldPosition(anchor)
+ else anchor.copy(root.position).y+=1.63*root.scale.y
+ anchor.y+=(speaker.type==='산타 대장'?.57:.41)
+ anchor.project(cam)
+ const visible=root.visible&&anchor.z<1&&anchor.z>0&&Math.abs(anchor.x)<1.2
+ toast.classList.toggle('dialogue',visible)
+ if(!visible)return
+ const half=toast.offsetWidth/2,x=(1+anchor.x)*innerWidth/2
+ const center=clamp(x,half+10,innerWidth-half-10)
+ const bottom=clamp((1-anchor.y)*innerHeight/2,toast.offsetHeight+14,innerHeight*.72)
+ toast.style.setProperty('--speech-x',Math.round(center)+'px')
+ toast.style.setProperty('--speech-y',Math.round(bottom)+'px')
+ toast.style.setProperty('--tail',Math.round(clamp(x-center,16-half,half-16))+'px')
+}
 function rustle(length,volume,cutoff){
  if(!audio||!active)return
  const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*length),audio.sampleRate)
@@ -105,7 +135,7 @@ function move(p,dx,dz,r=.36){
  let d=range(a,p)||.0001
  if(d<r+a.r){let k=(r+a.r)/d-1;p.x+=(p.x-a.x)*k;p.z+=(p.z-a.z)*k}
  }
- p.x=clamp(p.x,-19.3,19.3);p.z=clamp(p.z,-19.3,19.3)
+ keepOnStreet(p)
 }
 function facing(p,max){
  let d=range(p)
@@ -116,17 +146,19 @@ function facing(p,max){
 const citizen=()=>crowd.filter(n=>n.down<=0&&facing(n.p,2.55)&&clearView(n.p,player,obstacles))
  .sort((a,b)=>range(a.p)-range(b.p))[0]
 function talk(){
+ if(hero.act)return
+ const aid=events.helper()
+ if(aid)return beg(aid)
  if(events.input('KeyF'))return
  const n=citizen()
  if(!n)return msg('가까운 사람을 바라보세요.')
  n.engaged=1.9
- if(n===events.helper())return msg('“많이 추우시죠? 두 손을 모아 도움을 청해 보세요.”')
  if(provoke(n,aura.score)){
-   msg('“뭐야 이 거지는!”',2.3)
+   msg('“뭐야 이 거지는!”',2.3,n)
    sound(183,.22,.08,91)
    return
  }
- msg(aura.score>=150?'“와, 그 옷 어디서 구하셨어요?”':'“메리 크리스마스!”')
+ msg(aura.score>=150?'“와, 그 옷 어디서 구하셨어요?”':'“메리 크리스마스!”',1.9,n)
 }
 function strike(n,x,z){
  const force=impulse(aura.score)
@@ -393,7 +425,11 @@ function update(dt,frame=dt){
  events.tick(time,dt,completed)
  if(events.failure)return defeat(events.failure)
  hero.outfit=store.bag.outfit
- if(store.bag.companion&&['field','chase'].includes(events.mode)&&(!final||presented)){
+ const speedNow=launched?0:Math.hypot(player.x-oldX,player.z-oldZ)/Math.max(dt,.001)
+ const duck=hero.step({dt,speed:Math.min(speedNow,speed),jump:grounded?0:y,duck:crouch,attack:swing/punchDuration,aura:aura.score,recoil:recoil/.36})
+ if(events.mode!=='camera')follow.update(player,dt,y,duck,false,hero.act,false,hero.fall?.flat)
+ events.camera(final&&!presented)
+ if(store.bag.companion&&!events.closeup&&['field','chase'].includes(events.mode)&&(!final||presented)){
    if(!friend.root.visible){
      friend.p.copy(player)
      move(friend.p,-1.1,1.2)
@@ -401,12 +437,9 @@ function update(dt,frame=dt){
    }
    friend.follow(player,dt,range,move,waypoint,clearView(friend.p,player,obstacles))
  }else friend.root.visible=false
- const speedNow=launched?0:Math.hypot(player.x-oldX,player.z-oldZ)/Math.max(dt,.001)
- const duck=hero.step({dt,speed:Math.min(speedNow,speed),jump:grounded?0:y,duck:crouch,attack:swing/punchDuration,aura:aura.score,recoil:recoil/.36})
- if(events.mode!=='camera')follow.update(player,dt,y,duck,false,hero.act,false,hero.fall?.flat)
- events.camera(final&&!presented)
  cam.updateMatrixWorld()
  events.hud()
+ placeDialogue()
  chat.tick(time,dt,events.mode!=='field'||final&&!presented)
  clearWires(player)
  if(time>next){
@@ -434,10 +467,6 @@ function update(dt,frame=dt){
    $('progress').style.width=(100*act.elapsed/act.duration)+'%'
    $('playing').textContent=show.attacker?act.title:act.title+'　·　이동 시 취소'
  }
- const touch=matchMedia('(pointer:coarse)').matches
- const talkHint=citizen()?(touch?'대화': 'F 말 걸기'):''
- renderHint(events.mode==='field'?(events.label()||talkHint):'')
- if(time>toastUntil)$('toast').textContent=''
 }
 function releaseInput(){
  keys.clear();stick.x=stick.z=0;drag=null
@@ -571,8 +600,8 @@ else{
  $('prologue').append(pad)
  active=true
 }
-$('shutter').onclick=()=>action('KeyE')
-$('cancelPhoto').onclick=()=>action('KeyF')
+$('shutter').onclick=()=>action('KeyF')
+$('cancelPhoto').onclick=()=>action('cancelPhoto')
 $('smash').onclick=()=>action('KeyE')
 $('again').onclick=()=>location.reload()
 $('restart').onclick=$('again').onclick
@@ -592,6 +621,7 @@ $('start').onclick=()=>{
 }
 function action(code){
  if(!active)return
+ if(code==='Escape'&&!intro&&events.mode==='camera')return events.input('cancelPhoto')
  if(code==='Escape')return showMenu()
  if(intro){
    if(code==='KeyE'){enableSound();intro.smash()}
@@ -603,15 +633,14 @@ function action(code){
  if(events.mode==='fight'&&!['hit','Space'].includes(code))return
  if(events.mode==='chase'&&code!=='Space')return
  if(code==='KeyO')return $('openShop').click()
- if(showKeys[code])return perform(showKeys[code])
- if(['Space','KeyE','KeyF','hit'].includes(code)){
+ if(code==='KeyB')return beg()
+ if(code==='KeyF'||code==='KeyE')return talk()
+ if(['Space','hit'].includes(code)){
    follow.unwind()
    show.cancel()
  }
  if(code==='Space'&&grounded){score('jump');vy=8.45;grounded=false}
  if(code==='KeyC'&&grounded&&!hero.act)score('crouch')
- if(code==='KeyE')events.input(code)
- if(code==='KeyF')talk()
  if(code==='hit')attack()
 }
 onkeydown=e=>{
@@ -635,20 +664,32 @@ onblur=()=>{
 }
 document.onpointerlockchange=()=>{if(active&&!intro&&!document.pointerLockElement)showMenu()}
 oncontextmenu=e=>e.preventDefault()
+// Keep both taps for gameplay, suppress only the browser's double-click gesture.
+document.addEventListener('dblclick',e=>e.preventDefault())
+// Older touch browsers can still zoom on a second tap. These surfaces
+// already handle input on pointerdown, so they need no synthetic click.
+let lastTap
+function gameTap(e){
+ if(e.touches.length||e.changedTouches.length!==1){lastTap=null;return}
+ const {clientX:x,clientY:y}=e.changedTouches[0]
+ if(lastTap&&e.timeStamp-lastTap.time<320&&Math.hypot(x-lastTap.x,y-lastTap.y)<32&&e.cancelable)e.preventDefault()
+ lastTap={x,y,time:e.timeStamp}
+}
+for(const surface of [canvas,$('touch')])surface.addEventListener('touchend',gameTap,{passive:false})
 document.onmousemove=e=>{if(document.pointerLockElement&&Math.hypot(e.movementX,e.movementY)<350)look(e.movementX,e.movementY)}
 let drag
 canvas.onpointerdown=e=>{
  if(!active)return
  if(intro)enableSound()
  if(!document.pointerLockElement){
-   drag={x:e.clientX,y:e.clientY,id:e.pointerId,distance:0,canAttack:!intro&&e.button===0,building:intro?.canGrab(e.clientX,e.clientY)}
+   drag={x:e.clientX,y:e.clientY,id:e.pointerId,distance:0,canAttack:!intro&&e.button===0,building:intro?.canGrab?.(e.clientX,e.clientY)}
    canvas.setPointerCapture(e.pointerId)
  }else if(e.pointerType==='mouse'&&e.button===0)action('hit')
 }
 canvas.onpointermove=e=>{
  if(drag?.id===e.pointerId&&!document.pointerLockElement){
  drag.distance+=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)
- if(drag.building)intro?.push(e.clientY-drag.y)
+ if(drag.building)intro?.push?.(e.clientY-drag.y)
  else look(e.clientX-drag.x,e.clientY-drag.y)
  drag.x=e.clientX;drag.y=e.clientY
  }}

@@ -39,7 +39,7 @@ try{
  const m=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
  m.on('pageerror',e=>errors.push(e))
  await m.goto(url)
- await m.tap('#start');await m.tap('[data-key=KeyE]');await m.waitForTimeout(500)
+ await m.tap('#start');await m.tap('[data-key=KeyF]');await m.waitForTimeout(500)
  await m.screenshot({path:'/tmp/game-mobile.jpg'})
  assert.doesNotMatch(await m.locator('body').innerText(),/눈덩이|눈 뭉치기|던지기/)
  assert.equal(await m.locator('[data-key=throw]').count(),0)

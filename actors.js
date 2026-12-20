@@ -1,4 +1,5 @@
 import {T,group,part,shadow} from './world.js'
+import {dressResident} from './winter-clothes.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const red=0xb21c2b,cream=0xffedcc,dark=0x161a25,gold=0xffbc40
@@ -20,31 +21,70 @@ export function stitch(parent){
  }))
  parent.add(new T.Mesh(geometry,cloth))
 }
-export function person(type,i,x,z,underwear=false){
+// Pick a winter outfit independently of the face, hair and accessories.
+const women={
+ bob:{cut:'bob',hair:0x241a29,skin:0xffc7a6},
+ bun:{cut:'bun',hair:0x693423,skin:0xd99972},
+ long:{cut:'long',skin:0xffcfb2},
+ braid:{cut:'braid',hair:0x854526,skin:0xf4b38e}
+}
+function look(face,kind,coat,trim,pants,straight=true){
+ return {...women[face],kind,coat,trim,pants,straight,hair:straight?0x15141c:women[face].hair}
+}
+const outfits={
+ glacier:look('bob','puffer',0x88d9e3,0xfff4e2,0x293444),
+ mustard:look('braid','duffle',0xe99b2f,0x803838,0x3a302c),
+ camel:look('bun','coat',0xd2a071,0x773238,0x423238,false),
+ cranberry:look('long','knit',0xc22a42,cream,0x233154),
+ midnight:look('braid','parka',0x263353,0xa8ddef,0x39496a,false),
+ espresso:look('bob','shearling',0x673d32,0xffedcc,0x384e67),
+ officer:look('long','pea',0x1b3459,0x203964,0x162237),
+ snow:look('bob','parka',0xeee8df,0x986387,0x373446),
+ berry:look('braid','coat',0x993654,0xffe2c4,0x383141),
+ pine:look('long','duffle',0x1a7360,cream,0x2c3852),
+ holly:look('bob','knit',0x206956,0xffecbb,0x524340,false),
+ lavender:look('bun','puffer',0xb497dd,0x493564,0xe3d5ca),
+ frost:look('bun','shearling',0x6386a5,0xfff7e2,0x372d32,false),
+ coral:look('braid','puffer',0xe96057,0xffdfae,0x253954),
+ oat:look('bob','coat',0xdbd0b6,0x23626b,0x453c35),
+ cherry:look('long','coat',0xc02840,0xfff4db,0x312935),
+ companion:look('long','shearling',0xe56f93,cream,0x392c42)
+}
+export function resident(type,i,x,z,style){
+ return person(type,i,x,z,false,outfits[style])
+}
+export function person(type,i,x,z,underwear=false,woman){
  const root=group(),body=group(root),legs=[],arms=[]
  root.position.set(x,0,z)
  const shade=shadow(root,0,0,.73)
- const cop=type==='경찰',santa=type.includes('산타'),coat=type==='여자친구'?0xea678e:cop?0x143369:santa||type==='구세군 봉사자'?red:[0x246356,0x66263e,0xb77727,0x35405c,0x243143][i%5]
- const trim=type==='여자친구'?cream:cop?gold:santa?cream:[red,gold,0x168267,red,cream][i%5]
- const skin=[0xf1b894,0xcc8e62,0xeab18b][i%3]
+ const cop=type==='경찰',santa=type.includes('산타'),boss=type==='산타 대장'
+ const coat=cop?0x143369:santa||type==='구세군 봉사자'?red:woman?.coat??[0x246356,0x66263e,0xb77727,0x35405c,0x243143][i%5]
+ const trim=cop?gold:santa?cream:woman?.trim??[red,gold,0x168267,red,cream][i%5]
+ const skin=woman?.skin??[0xf1b894,0xcc8e62,0xeab18b][i%3]
  const B=(x,y,z,w,h,d,c,g=oval)=>part(body,x,y,z,w,h,d,c,g)
  if(underwear){
    B(0,1.19,0,.414,.62,.287,skin,round)
    B(0,1.43,0,.189,.245,.183,skin)
    B(0,.887,0,.429,.181,.303,red,round).name='Boxer briefs'
    B(0,.966,0,.429,.047,.309,cream,round)
- }else{
+ }else if(!woman){
  // Quilted parka and belt
  B(0,1.13,0,.52,.71,.335,coat,round)
  for(let j=0;j<5;j++)B(0,.89+j*.116,0,.54-j*.006,.21,.355,coat)
- B(0,1.11,.175,.014,.56,.013,0x292432)
+ if(boss){
+   B(0,1.1,.02,.69,.77,.64,red)
+   B(0,.86,.01,.68,.18,.61,cream)
+   B(0,1.01,.03,.7,.105,.63,dark,round)
+   B(0,1.01,.35,.134,.095,.021,gold,round)
+   for(const y of [1.14,1.22])B(0,y,.34,.042,.042,.03,gold)
+ }else B(0,1.11,.175,.014,.56,.013,0x292432)
  B(0,.94,0,.551,.077,.365,dark,round)
  B(0,.94,.19,.095,.061,.018,gold,round)
  B(0,1.425,0,.45,.173,.421,trim)
  if(!santa&&!cop)B(.154,1.27,.175,.105,.39,.07,trim,round).rotation.z=.15
  }
  B(0,1.627,0,.307,.39,.331,skin)
- B(0,1.666,-.058,.328,.357,.28,0x302123)
+ B(0,1.666,-.058,.328,.357,.28,woman?.hair??0x302123)
  B(0,1.59,.16,.054,.077,.061,skin)
  B(0,1.522,.142,.077,.013,.017,0x843e37)
  for(let s of [-1,1]){
@@ -64,11 +104,13 @@ export function person(type,i,x,z,underwear=false){
    part(leg,0,-.8,.034,.188,.05,.315,0x111318,round)
    }
    stitch(leg);legs.push(leg)
-   let arm=group(body);arm.position.set(s*(underwear?.218:.298),1.36,0)
+   let arm=group(body);arm.position.set(s*(underwear?.218:boss?.343:.298),1.36,0)
    if(underwear){
      part(arm,0,-.102,0,.151,.378,.164,skin,oval)
      part(arm,0,-.41,.04,.114,.378,.128,skin,oval).rotation.x=-.2
      part(arm,0,-.608,.08,.112,.169,.116,skin,oval)
+   }else if(woman){
+     part(arm,0,-.587,.027,.129,.188,.145,dark,oval)
    }else{
    part(arm,0,-.136,0,.193,.426,.208,coat,oval)
    part(arm,0,-.396,.035,.164,.347,.18,coat,round).rotation.x=-.2
@@ -78,7 +120,7 @@ export function person(type,i,x,z,underwear=false){
    stitch(arm);arms.push(arm)
  }
  if(underwear)B(0,1.766,0,.32,.154,.339,0x302123)
- else{
+ else if(!woman||cop||santa||type==='여자친구'){
  B(0,1.778,0,.362,.253,.375,type==='주인공'?red:coat)
  B(0,1.731,0,.363,.105,.392,type==='주인공'?red:cop?dark:trim)
  if(cop){
@@ -88,20 +130,38 @@ export function person(type,i,x,z,underwear=false){
    B(.046,1.876,0,.265,.298,.246,red).rotation.z=-.61
    B(.167,1.988,0,.123,.126,.123,cream)
    B(0,1.459,.125,.285,.297,.158,cream)
+   if(boss)for(let i=-3;i<=3;i++){
+     B(i*.038,1.406+.019*Math.abs(i),.205-.004*i*i,.102,.293-.031*Math.abs(i),.14,0xfff7df).rotation.z=-i*.11
+   }
    for(let s of [-1,1])B(s*.071,1.544,.167,.162,.079,.09,cream).rotation.z=-s*.28
  }else B(0,1.91,0,.105,.115,.105,trim)
  }
- if(type==='여자친구'){
-   B(0,1.50,-.135,.377,.55,.22,0x3c242a)
+ if(woman){
+   const {hair,cut,straight}=woman
+   B(0,.817,0,.454,.24,.29,woman.pants,round)
+   if(straight){
+     B(0,1.434,-.156,.36,.74,.163,hair,round)
+     B(0,1.723,0,.352,.261,.36,hair)
+   }else B(0,1.61,-.135,.377,.39,.22,hair)
+   B(-.048,1.743,.084,.251,.118,.152,hair).rotation.z=.32
+   B(.091,1.727,.078,.152,.115,.132,hair).rotation.z=-.5
+   if(!straight&&cut==='bun')B(0,1.815,-.136,.194,.186,.18,hair)
    for(const side of [-1,1]){
-     B(.16*side,1.635,0,.12,.167,.167,cream)
-     B(.135*side,1.447,.077,.063,.345,.069,0x3c242a)
+     if(straight){
+       B(.15*side,1.58,.044,.084,.335,.19,hair,round)
+       B(.15*side,1.406,.16,.079,.483,.08,hair,round).rotation.x=-.26
+     }else B(.149*side,1.593,.049,.081,.26,.15,hair)
+     if(!straight&&cut==='braid')for(let j=0;j<6;j++)B(side*(.158+.009*(j%2)),1.49-j*.048,.117+j*.012,.083,.094,.091,j===5?trim:hair)
+     if(cut!=='bun'&&!cop)B(.174*side,1.635,0,.107,.167,.167,trim)
+     B(.087*side,1.596,.131,.055,.026,.014,0xe58979)
    }
  }
  stitch(body)
+ if(woman)dressResident(woman,body,arms)
  if(underwear)body.name="Boxer briefs"
- root.scale.setScalar(santa?1.02:.91+(i%4)*.032)
- return {root,body,legs,arms,shade,type,i,underwear,cop,p:root.position,angle:i*2.4,timer:0,down:0,mad:0,v:new T.Vector3(),cool:0}
+ if(boss)body.scale.set(1.16,1,1.16)
+ root.scale.setScalar(boss?1.10:woman ? .87+(i%4)*.025:santa?1.02:.91+(i%4)*.032)
+ return {root,body,legs,arms,shade,type,i,underwear,cop,woman,p:root.position,angle:i*2.4,timer:0,down:0,mad:0,v:new T.Vector3(),cool:0}
 }
 
 // A makeshift bed and a paper cup at the first third-person spawn.
@@ -125,7 +185,7 @@ export function bedroll(x,z){
 
 // A companion has no crowd membership, combat target, tips or quest interactions.
 export function companion(){
- const n=person('여자친구',35,0,0)
+ const n=resident('여자친구',35,0,0,'companion')
  n.root.visible=false
  n.root.name='여자친구'
  let destination,phase=0

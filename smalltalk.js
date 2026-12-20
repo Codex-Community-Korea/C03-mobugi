@@ -1,4 +1,5 @@
 import {T,cam} from './world.js'
+import {wallFraction} from './layout.js'
 
 // Seat order is also the order of replies. Each circle keeps its own rhythm.
 const circles=[
@@ -73,7 +74,7 @@ function murmur(audio,bus,n,pan,volume){
   const stereo=audio.createStereoPanner()
   stereo.pan.value=pan
   voice.type='sawtooth'
-  const pitch=103+(n.i*41)%94,tone=Math.random()
+  const pitch=(n.woman?176:103)+(n.i*41)%94,tone=Math.random()
   voice.frequency.setValueAtTime(pitch*(.91+.32*tone),now)
   voice.frequency.linearRampToValueAtTime(pitch*(1.12-.27*tone),now+.17)
   for(const [low,high] of [[345,790],[1050,2100]]){
@@ -90,6 +91,7 @@ function murmur(audio,bus,n,pan,volume){
 }
 
 export function smalltalk(crowd,overlay,getAudio,plaza=false){
+  const panels=plaza?[overlay.querySelector('#toast'),overlay.querySelector('#episode')]:[]
   const clusters=plaza?[]:circles.map(([ids,lines])=>[ids.map(id=>crowd[id]),lines])
   clusters.push(...friendGroups(crowd))
   const groups=clusters.map(([people,lines],i)=>{
@@ -139,6 +141,7 @@ export function smalltalk(crowd,overlay,getAudio,plaza=false){
     const audio=getAudio()
     if(audio&&!bus){bus=audio.createGain();bus.connect(audio.destination)}
     cam.updateMatrixWorld()
+    const reserved=panels.filter(el=>!el.hidden&&el.textContent).map(el=>el.getBoundingClientRect())
     const used=[]
     for(const g of groups){
       const {period,people,lines}=g
@@ -151,6 +154,7 @@ export function smalltalk(crowd,overlay,getAudio,plaza=false){
         converse(n,n===speaker?listener:speaker,t,n===speaker?voice:0,dt,plaza)
       }
       v.copy(speaker.p);v.y=2.03
+      if(plaza&&wallFraction(cam.position,v.x-cam.position.x,v.z-cam.position.z)<1)continue
       const distance=v.distanceTo(cam.position)
       v.project(cam)
       if(bus&&voice>.1&&t>=g.next){
@@ -165,6 +169,7 @@ export function smalltalk(crowd,overlay,getAudio,plaza=false){
       const x=portrait?T.MathUtils.clamp(anchor,margin,innerWidth-margin):anchor
       if(x<margin||x>innerWidth-margin||anchor<0||anchor>innerWidth||y<(plaza?108:46)||y>innerHeight*.67||
         (x<innerWidth*.30&&y<innerHeight*.16+34)||Math.abs(v.x)<(plaza?.13:portrait?.50:.29)||
+        reserved.some(r=>x+margin>r.left&&x-margin<r.right&&y+9>r.top&&y-48<r.bottom)||
         used.some(p=>Math.abs(x-p.x)<margin*2&&Math.abs(y-p.y)<55))continue
       const el=bubbles[used.length]
       const line=lines[turn%lines.length]
@@ -172,7 +177,7 @@ export function smalltalk(crowd,overlay,getAudio,plaza=false){
       el.hidden=false
       el.style.setProperty('--tail',T.MathUtils.clamp(anchor-x,-24,24)+'px')
       el.style.opacity=voice
-      el.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)'
+      el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'
       used.push({x,y})
     }
     for(let i=used.length;i<bubbles.length;i++)bubbles[i].hidden=true
